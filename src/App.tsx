@@ -1,0 +1,197 @@
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { api } from './lib/api';
+import { applyBrand } from './lib/theme';
+import { AppProvider, useApp } from './context/AppContext';
+import { Icons } from './components/Icons';
+import { Loading, Overlays, Avatar } from './components/ui';
+import { Login } from './views/Login';
+import type { Role, Settings, User } from './types';
+
+// Every screen is code-split so the first load stays small.
+const L = <T extends Record<string, any>>(load: () => Promise<T>, name: keyof T | 'default' = 'default') =>
+  lazy(() => load().then((m) => ({ default: (name === 'default' ? m.default : m[name as string]) as React.ComponentType<any> })));
+
+const Dashboard = L(() => import('./views/Dashboard'), 'Dashboard');
+const LeadsView = L(() => import('./views/LeadsView'), 'LeadsView');
+const RevenueView = L(() => import('./views/RevenueView'), 'RevenueView');
+const NotesView = L(() => import('./views/NotesView'));
+const DailyReportView = L(() => import('./views/DailyReportView'), 'DailyReportView');
+const StatisticsView = L(() => import('./views/StatisticsView'), 'StatisticsView');
+const AiMentorView = L(() => import('./views/AiMentorView'), 'AiMentorView');
+const SalesTrainingView = L(() => import('./views/SalesTrainingView'), 'SalesTrainingView');
+const EmployeesView = L(() => import('./views/EmployeesView'));
+const HrManagementView = L(() => import('./views/HrManagementView'), 'HrManagementView');
+const HrPortalView = L(() => import('./views/HrPortalView'));
+const ReviewMeetingView = L(() => import('./views/ReviewMeetingView'), 'ReviewMeetingView');
+const TeamChatView = L(() => import('./views/TeamChatView'));
+const WhatsAppManagerView = L(() => import('./views/whatsapp/WhatsAppManagerView'), 'WhatsAppManagerView');
+const MetaAdsView = L(() => import('./views/MetaAdsView'));
+const SettingsView = L(() => import('./views/SettingsView'), 'SettingsView');
+
+type NavItem = { id: string; label: string; icon: keyof typeof Icons; roles: Role[] };
+
+export interface Navigate { (view: string, params?: any): void }
+export const NavContext = React.createContext<{ go: Navigate; params: any }>({ go: () => {}, params: null });
+
+const parseHash = () => (window.location.hash.replace(/^#\/?/, '').split('?')[0] || '');
+
+const App: React.FC = () => {
+  const [booting, setBooting] = useState(!!localStorage.getItem('crm_token'));
+  const [user, setUser] = useState<User | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
+
+  const logout = useCallback(() => {
+    localStorage.removeItem('crm_token');
+    setUser(null); setSettings(null); setBooting(false);
+    window.location.hash = '';
+  }, []);
+
+  useEffect(() => {
+    if (!localStorage.getItem('crm_token')) return;
+    api.me().then((r) => { setUser(r.user); setSettings(r.settings); applyBrand(r.settings.brand.primaryColor); }).catch(() => localStorage.removeItem('crm_token')).finally(() => setBooting(false));
+  }, []);
+
+  useEffect(() => {
+    const h = () => logout();
+    window.addEventListener('crm:unauthorized', h);
+    return () => window.removeEventListener('crm:unauthorized', h);
+  }, [logout]);
+
+  if (booting) return <div className="flex h-full items-center justify-center"><Loading label="Starting…" /></div>;
+  if (!user || !settings) {
+    return (<><Login onLogin={(token, u, s) => { localStorage.setItem('crm_token', token); setUser(u); setSettings(s); applyBrand(s.brand.primaryColor); }} /><Overlays /></>);
+  }
+  return (
+    <AppProvider user={user} settings={settings} onLogout={logout}>
+      <Shell user={user} onLogout={logout} />
+      <Overlays />
+    </AppProvider>
+  );
+};
+
+const Shell: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLogout }) => {
+  // settings are read through context so edits in Settings re-render the nav immediately
+  const { settings } = useApp();
+  const [route, setRoute] = useState<{ view: string; params: any }>({ view: parseHash(), params: null });
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [appsOpen, setAppsOpen] = useState(true);
+
+  const nav: NavItem[] = useMemo(() => [
+    { id: 'dashboard', label: 'Dashboard', icon: 'LayoutGrid', roles: ['admin', 'user'] },
+    { id: 'leads', label: settings.labels.leads, icon: 'Members', roles: ['admin', 'user'] },
+    { id: 'purchased', label: settings.labels.purchased, icon: 'ShoppingBag', roles: ['admin', 'user'] },
+    { id: 'revenue', label: 'Revenue', icon: 'DollarSign', roles: ['admin', 'user'] },
+    { id: 'notes', label: 'Notes & Sheets', icon: 'FileText', roles: ['admin', 'user', 'hr'] },
+    { id: 'daily-report', label: 'Daily Report', icon: 'DailyReportIcon', roles: ['admin', 'user'] },
+    { id: 'statistics', label: 'Statistics', icon: 'BarChart3', roles: ['admin', 'user'] },
+    { id: 'ai-mentor', label: 'AI Mentor', icon: 'Bot', roles: ['admin', 'user'] },
+    { id: 'sales-training', label: 'Sales Training', icon: 'Presentation', roles: ['admin', 'user'] },
+    { id: 'employees', label: 'Employees', icon: 'UserCheck', roles: ['admin', 'hr'] },
+    { id: 'hr-management', label: 'HR Management', icon: 'UserCog', roles: ['admin'] },
+    { id: 'hr-portal', label: 'HR Portal', icon: 'Briefcase', roles: ['admin', 'hr'] },
+    { id: 'review-meeting', label: 'Review Meeting', icon: 'CalendarCheck', roles: ['admin', 'user'] },
+    { id: 'team-chat', label: 'Team Chat', icon: 'MessageSquare', roles: ['admin', 'user', 'hr'] },
+  ].filter((n) => n.roles.includes(user.role)) as NavItem[], [settings.labels, user.role]);
+
+  const apps: NavItem[] = useMemo(() => [
+    { id: 'whatsapp', label: 'WhatsApp Manager', icon: 'WhatsApp', roles: ['admin', 'user'] },
+    { id: 'meta-ads', label: 'Meta Ads Manager', icon: 'Meta', roles: ['admin'] },
+  ].filter((n) => n.roles.includes(user.role)) as NavItem[], [user.role]);
+
+  const allowed = useMemo(() => new Set([...nav, ...apps, ...(user.role === 'admin' ? [{ id: 'settings' }] : [])].map((n) => n.id)), [nav, apps, user.role]);
+  const home = nav[0]?.id || 'team-chat';
+  const view = allowed.has(route.view) ? route.view : home;
+
+  useEffect(() => {
+    const h = () => setRoute((r) => ({ view: parseHash(), params: r.params }));
+    window.addEventListener('hashchange', h);
+    return () => window.removeEventListener('hashchange', h);
+  }, []);
+  useEffect(() => { if (window.location.hash.replace(/^#\/?/, '') !== view) window.location.hash = `/${view}`; }, [view]);
+
+  const go: Navigate = useCallback((v, params) => { setRoute({ view: v, params: params ?? null }); window.location.hash = `/${v}`; setMobileOpen(false); }, []);
+
+  const Item: React.FC<{ item: NavItem; indent?: boolean }> = ({ item, indent }) => {
+    const Icon = Icons[item.icon] as any;
+    const active = view === item.id;
+    return (
+      <button onClick={() => go(item.id)} title={collapsed ? item.label : undefined}
+        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition ${indent && !collapsed ? 'pl-9' : ''} ${active ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100'}`}>
+        <Icon className="h-[18px] w-[18px] shrink-0" />{!collapsed && <span className="truncate">{item.label}</span>}
+      </button>
+    );
+  };
+
+  const sidebar = (
+    <aside className={`flex h-full flex-col border-r border-slate-200 bg-white transition-all ${collapsed ? 'w-[68px]' : 'w-64'}`}>
+      <div className="flex h-16 items-center gap-2.5 border-b border-slate-100 px-4">
+        {settings.brand.logoUrl ? <img src={settings.brand.logoUrl} alt="" className="h-8 w-8 rounded-lg object-contain" /> : <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">{(settings.brand.name || 'C')[0]}</div>}
+        {!collapsed && <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{settings.brand.name}</p>{settings.brand.tagline && <p className="truncate text-[11px] text-slate-400">{settings.brand.tagline}</p>}</div>}
+        <button onClick={() => setCollapsed((c) => !c)} className="ml-auto hidden rounded p-1 text-slate-400 hover:bg-slate-100 lg:block"><Icons.Menu className="h-4 w-4" /></button>
+      </div>
+      <nav className="flex-1 space-y-0.5 overflow-y-auto p-3 slim-scrollbar">
+        {nav.map((n) => <Item key={n.id} item={n} />)}
+        {apps.length > 0 && (
+          <div className="pt-1">
+            <button onClick={() => setAppsOpen((o) => !o)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100" title="Connected Apps">
+              <Icons.Link className="h-[18px] w-[18px] shrink-0" />{!collapsed && <><span className="flex-1 text-left">Connected Apps</span><Icons.ChevronDown className={`h-4 w-4 transition ${appsOpen ? 'rotate-180' : ''}`} /></>}
+            </button>
+            {(appsOpen || collapsed) && apps.map((n) => <Item key={n.id} item={n} indent />)}
+          </div>
+        )}
+        {user.role === 'admin' && <div className="pt-2"><Item item={{ id: 'settings', label: 'Settings', icon: 'Settings', roles: ['admin'] }} /></div>}
+      </nav>
+      <div className="border-t border-slate-100 p-3">
+        <div className={`flex items-center gap-2.5 ${collapsed ? 'justify-center' : ''}`}>
+          <Avatar name={user.username} />
+          {!collapsed && <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800">{user.username}</p><p className="text-xs capitalize text-slate-400">{user.role === 'user' ? settings.labels.rep : user.role}</p></div>}
+          <button onClick={onLogout} title="Sign out" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-red-600"><Icons.LogOut className="h-4 w-4" /></button>
+        </div>
+      </div>
+    </aside>
+  );
+
+  const body = (() => {
+    switch (view) {
+      case 'dashboard': return <Dashboard />;
+      case 'leads': return <LeadsView mode="leads" />;
+      case 'purchased': return <LeadsView mode="purchased" />;
+      case 'revenue': return <RevenueView />;
+      case 'notes': return <NotesView currentUser={user} />;
+      case 'daily-report': return <DailyReportView />;
+      case 'statistics': return <StatisticsView />;
+      case 'ai-mentor': return <AiMentorView />;
+      case 'sales-training': return <SalesTrainingView />;
+      case 'employees': return <EmployeesView />;
+      case 'hr-management': return <HrManagementView />;
+      case 'hr-portal': return <HrPortalView currentUser={user} />;
+      case 'review-meeting': return <ReviewMeetingView />;
+      case 'team-chat': return <TeamChatView currentUser={user} />;
+      case 'whatsapp': return <WhatsAppManagerView currentUser={user} />;
+      case 'meta-ads': return <MetaAdsView />;
+      case 'settings': return <SettingsView />;
+      default: return null;
+    }
+  })();
+
+  return (
+    <NavContext.Provider value={{ go, params: route.params }}>
+      <div className="flex h-full">
+        <div className="hidden lg:block">{sidebar}</div>
+        {mobileOpen && <div className="fixed inset-0 z-50 flex lg:hidden"><div className="h-full">{sidebar}</div><div className="flex-1 bg-slate-900/40" onClick={() => setMobileOpen(false)} /></div>}
+        <main className="flex min-w-0 flex-1 flex-col">
+          <header className="flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:hidden">
+            <button onClick={() => setMobileOpen(true)} className="rounded p-1.5 text-slate-600 hover:bg-slate-100"><Icons.Menu className="h-5 w-5" /></button>
+            <span className="text-sm font-bold">{settings.brand.name}</span>
+          </header>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+            <Suspense fallback={<Loading />}><div key={view + JSON.stringify(route.params ?? '')}>{body}</div></Suspense>
+          </div>
+        </main>
+      </div>
+    </NavContext.Provider>
+  );
+};
+
+export default App;
