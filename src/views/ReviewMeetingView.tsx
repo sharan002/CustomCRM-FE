@@ -65,7 +65,7 @@ export const ReviewMeetingView: React.FC = () => {
           {isAdmin ? <button className="btn-primary" disabled={busy || date !== todayStr()} onClick={() => start()} title={date !== todayStr() ? 'Only for today' : ''}>Prepare today's reviews</button>
             : date === todayStr() && !mine && <button className="btn-primary" disabled={busy} onClick={() => start()}>Start my review</button>}
         </>} />
-      {!aiOk && <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">AI is not configured — set <code>OPENAI_API_KEY</code> in the backend <code>.env</code> to run reviews.</p>}
+      {!aiOk && <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">AI is not configured — an admin needs to add the OpenAI key in <b>Connectors</b> to run reviews.</p>}
       {error && <ErrorBox message={error} onRetry={loadSessions} />}
 
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">

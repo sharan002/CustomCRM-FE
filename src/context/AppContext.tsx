@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { applyBrand } from '../lib/theme';
+import { setWorkspaceTimezone } from '../lib/tz';
 import { disconnectSocket, getSocket } from '../lib/socket';
 import { toast } from '../components/ui';
 import type { Settings, Stage, Temperature, User } from '../types';
@@ -25,6 +26,7 @@ export const useApp = () => {
 
 export const AppProvider: React.FC<{ user: User; settings: Settings; onLogout: () => void; children: React.ReactNode }> = ({ user, settings: initial, onLogout, children }) => {
   const [settings, setSettings] = useState<Settings>(initial);
+  setWorkspaceTimezone(settings.timezone); // synchronous, so children render with the right zone on their first paint
 
   useEffect(() => { applyBrand(settings.brand.primaryColor); document.title = settings.brand.name || 'CRM'; }, [settings.brand.primaryColor, settings.brand.name]);
 

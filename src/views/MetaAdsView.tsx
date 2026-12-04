@@ -902,8 +902,8 @@ const CtwaAdsView: React.FC = () => {
 
       {config && !config.configured && (
         <div className="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm p-4">
-          Meta isn't fully configured. Add to the CRM backend <code>.env</code>: <b>{config.missing.join(', ')}</b>
-          {' '}(token needs <i>ads_management, ads_read, pages_show_list</i>), then restart the server.
+          Meta isn't fully configured. An admin can add these in <b>Connectors → Meta Ads Manager</b>: <b>{config.missing.join(', ')}</b>
+          {' '}(token needs <i>ads_management, ads_read, pages_show_list</i>). It takes effect immediately.
         </div>
       )}
       {config?.accountError && <div className="rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm p-4">Meta account error: {config.accountError}</div>}

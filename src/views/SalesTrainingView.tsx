@@ -20,7 +20,7 @@ export const SalesTrainingView: React.FC = () => {
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
       <PageHeader title="Sales training" subtitle="Short AI-led lessons with a quiz — graded automatically" />
-      {!aiOk && <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">AI is not configured — set <code>OPENAI_API_KEY</code> in the backend <code>.env</code> to run training sessions.</p>}
+      {!aiOk && <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">AI is not configured — an admin needs to add the OpenAI key in <b>Connectors</b> to run training sessions.</p>}
       <Tabs tabs={tabs} active={tab} onChange={setTab} />
       {tab === 'train' && <TrainTab />}
       {tab === 'ask' && <AskTab />}

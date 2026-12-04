@@ -62,6 +62,19 @@ export const api = {
   saveSettings: (patch: Partial<T.Settings> | Record<string, any>) => request<{ settings: T.Settings }>('PUT', '/settings', patch),
   moveStageLeads: (from: string, to: string) => request<{ moved: number }>('POST', '/settings/stages/move-leads', { from, to }),
   integrations: () => request<{ integrations: Record<string, boolean>; webhookUrl: string }>('GET', '/settings/integrations'),
+
+  // first-run setup wizard (no login yet)
+  setupStatus: () => request<T.SetupStatus>('GET', '/setup/status'),
+  setupTestDb: (uri: string, code: string) => request<T.ConnectorTestResult>('POST', '/setup/database/test', { uri, code }),
+  setupDb: (uri: string, code: string) => request<T.SetupDbResult>('POST', '/setup/database', { uri, code }),
+  setupAdmin: (b: T.SetupAdminInput) => request<{ accessToken: string; user: T.User; settings: T.Settings }>('POST', '/setup/admin', b),
+
+  // connectors (admin): paste API keys / DB URL / office location here instead of editing .env
+  connectors: () => request<{ groups: T.ConnectorGroup[]; meta: T.ConnectorsMeta }>('GET', '/connectors'),
+  saveConnector: (id: string, values: Record<string, string>, clear: string[] = []) => request<T.ConnectorSaveResult>('PUT', `/connectors/${id}`, { values, clear }),
+  testConnector: (id: string, values: Record<string, string>) => request<T.ConnectorTestResult>('POST', `/connectors/${id}/test`, { values }),
+  resolveMapLocation: (input: string) => request<{ lat: number; lng: number; from: string }>('POST', '/connectors/maps/resolve', { input }),
+
   prompts: (keys?: string[]) => request<{ prompts: T.PromptInfo[] }>('GET', `/settings/prompts${keys ? `?keys=${keys.join(',')}` : ''}`),
   savePrompt: (key: string, text: string) => request<{ prompt: T.PromptInfo }>('PUT', `/settings/prompts/${key}`, { text }),
   resetPrompt: (key: string) => request<{ prompt: T.PromptInfo }>('POST', `/settings/prompts/${key}/reset`, {}),

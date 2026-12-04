@@ -2,7 +2,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { apiService } from '../lib/api';
 import { Icons } from '../components/Icons';
 
-const TZ = 'Asia/Kolkata';
+import { workspaceTimezone } from '../lib/tz';
+
+// Follows the workspace timezone (backend TIMEZONE) instead of a hard-coded zone. Read at call time, never cached.
+const tzNow = () => workspaceTimezone();
 
 interface Totals {
   presentDays: number;
@@ -47,7 +50,7 @@ interface DayRow {
   holidayName?: string | null;
 }
 
-const currentMonth = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ }).slice(0, 7);
+const currentMonth = () => new Date().toLocaleDateString('en-CA', { timeZone: tzNow() }).slice(0, 7);
 
 const shiftMonth = (month: string, delta: number) => {
   const [y, m] = month.split('-').map(Number);
@@ -59,10 +62,10 @@ const monthLabel = (month: string) =>
   new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 const fmtTime = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleTimeString('en-IN', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: true }) : '—';
+  iso ? new Date(iso).toLocaleTimeString('en-IN', { timeZone: tzNow(), hour: '2-digit', minute: '2-digit', hour12: true }) : '—';
 
 const toHHmm = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+  iso ? new Date(iso).toLocaleTimeString('en-GB', { timeZone: tzNow(), hour: '2-digit', minute: '2-digit', hour12: false }) : '';
 
 const fmtDur = (mins: number | null | undefined) => {
   if (mins == null) return '—';
@@ -122,7 +125,7 @@ const CALENDAR_LEGEND = [
 ];
 
 const AttendanceCalendar = ({ calendar, totals }: { calendar: CalendarDay[]; totals: Totals }) => {
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: TZ });
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: tzNow() });
   const holidayWorked = calendar.filter((d) => d.holidayWork).length;
   const summary = [
     { label: 'Total days', value: calendar.length },

@@ -40,6 +40,8 @@ export interface Settings {
   notifications: { notifyAssigneeInApp?: boolean; newLeadTemplate?: { name: string; language: string }; stageTemplate?: { name: string; language: string }; staffTemplate?: { name: string; language: string } };
   ai: { autoScore?: boolean; reviewMeeting: ScheduleConfig; salesTraining: ScheduleConfig };
   revenue: { enabled: boolean; defaultInstallments: number };
+  /** Workspace timezone (IANA), set by the server's TIMEZONE setting. */
+  timezone?: string;
 }
 
 export interface Remark { _id?: string; remark: string; by?: string; timestamp: string }
@@ -273,3 +275,37 @@ export interface WaTemplateAnalyticsResponse {
   analytics: WaTemplateAnalytics;
   analyticsError?: string;
 }
+
+// ─── Connectors (Settings → Connectors) ──────────────────────────────────────
+export type ConnectorStatus = 'connected' | 'partial' | 'empty' | 'disabled' | 'ready';
+export interface ConnectorField {
+  key: string; label: string; type: 'text' | 'secret' | 'url' | 'number' | 'boolean' | 'select' | 'weekdays';
+  secret: boolean; required: boolean; advanced: boolean; restart: boolean; restartPending: boolean;
+  generate: '' | 'token' | 'hex'; help: string; placeholder: string;
+  isSet: boolean; source: 'crm' | 'env' | 'none';
+  /** Current value for non-secret fields. Always '' for secrets — they are never sent to the browser. */
+  value: string;
+  /** Masked preview of a saved secret, e.g. ••••••••a1b2 */
+  masked: string;
+  updatedAt: string | null; updatedBy: string | null;
+}
+export interface ConnectorGroup {
+  id: string; title: string; description: string; icon: string; docsUrl: string;
+  bootstrap: boolean; testable: boolean; webhook: boolean; leadApi: boolean; maps: boolean;
+  status: ConnectorStatus; decryptError: boolean; fields: ConnectorField[];
+}
+export interface ConnectorsMeta {
+  envFile: { enabled: boolean; path: string; exists: boolean };
+  encryption: 'CONNECTORS_ENC_KEY' | 'JWT_SECRET';
+  publicUrl: string; webhookUrl: string; leadApiUrl: string; restartPending: string[];
+}
+export interface ConnectorSaveResult {
+  group: ConnectorGroup; meta: ConnectorsMeta; restartRequired: boolean;
+  envFile: { written: boolean; unchanged: boolean; disabled: boolean; error: string | null };
+}
+export interface ConnectorTestResult { ok: boolean; message: string; warnings: string[] }
+
+// ─── First-run setup wizard ──────────────────────────────────────────────────
+export interface SetupStatus { phase: string; ready: boolean; needsDatabase?: boolean; needsAdmin?: boolean; codeRequired?: boolean; canWriteEnv?: boolean }
+export interface SetupDbResult { phase: 'needs-admin' | 'ready'; existingWorkspace: boolean; generated: string[]; warnings: string[] }
+export interface SetupAdminInput { code: string; companyName: string; username: string; email: string; phone: string; password: string }

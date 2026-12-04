@@ -5,7 +5,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { Icons } from './components/Icons';
 import { Loading, Overlays, Avatar } from './components/ui';
 import { Login } from './views/Login';
-import type { Role, Settings, User } from './types';
+import type { Role, Settings, SetupStatus, User } from './types';
 
 // Every screen is code-split so the first load stays small.
 const L = <T extends Record<string, any>>(load: () => Promise<T>, name: keyof T | 'default' = 'default') =>
@@ -27,6 +27,8 @@ const TeamChatView = L(() => import('./views/TeamChatView'));
 const WhatsAppManagerView = L(() => import('./views/whatsapp/WhatsAppManagerView'), 'WhatsAppManagerView');
 const MetaAdsView = L(() => import('./views/MetaAdsView'));
 const SettingsView = L(() => import('./views/SettingsView'), 'SettingsView');
+const ConnectorsView = L(() => import('./views/ConnectorsView'), 'ConnectorsView');
+const SetupWizard = L(() => import('./views/SetupWizard'));
 
 type NavItem = { id: string; label: string; icon: keyof typeof Icons; roles: Role[] };
 
@@ -39,6 +41,8 @@ const App: React.FC = () => {
   const [booting, setBooting] = useState(!!localStorage.getItem('crm_token'));
   const [user, setUser] = useState<User | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
+  // First-run wizard: null = still asking the server, 'ready' = normal sign-in, object = setup still to do.
+  const [setup, setSetup] = useState<SetupStatus | 'ready' | null>(null);
 
   const logout = useCallback(() => {
     localStorage.removeItem('crm_token');
@@ -52,6 +56,11 @@ const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (booting || user || setup !== null) return;
+    api.setupStatus().then((s) => setSetup(s.ready ? 'ready' : s)).catch(() => setSetup('ready')); // unreachable server → the normal login explains it
+  }, [booting, user, setup]);
+
+  useEffect(() => {
     const h = () => logout();
     window.addEventListener('crm:unauthorized', h);
     return () => window.removeEventListener('crm:unauthorized', h);
@@ -59,6 +68,19 @@ const App: React.FC = () => {
 
   if (booting) return <div className="flex h-full items-center justify-center"><Loading label="Starting…" /></div>;
   if (!user || !settings) {
+    if (setup === null) return <div className="flex h-full items-center justify-center"><Loading label="Starting…" /></div>;
+    if (setup !== 'ready') {
+      return (
+        <>
+          <Suspense fallback={<div className="flex h-full items-center justify-center"><Loading label="Starting…" /></div>}>
+            <SetupWizard status={setup}
+              onReady={() => setSetup('ready')}
+              onDone={(a, goTo) => { localStorage.setItem('crm_token', a.token); if (goTo) window.location.hash = goTo; setUser(a.user); setSettings(a.settings); applyBrand(a.settings.brand.primaryColor); document.title = a.settings.brand.name; setSetup('ready'); }} />
+          </Suspense>
+          <Overlays />
+        </>
+      );
+    }
     return (<><Login onLogin={(token, u, s) => { localStorage.setItem('crm_token', token); setUser(u); setSettings(s); applyBrand(s.brand.primaryColor); }} /><Overlays /></>);
   }
   return (
@@ -99,7 +121,7 @@ const Shell: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLogout 
     { id: 'meta-ads', label: 'Meta Ads Manager', icon: 'Meta', roles: ['admin'] },
   ].filter((n) => n.roles.includes(user.role)) as NavItem[], [user.role]);
 
-  const allowed = useMemo(() => new Set([...nav, ...apps, ...(user.role === 'admin' ? [{ id: 'settings' }] : [])].map((n) => n.id)), [nav, apps, user.role]);
+  const allowed = useMemo(() => new Set([...nav, ...apps, ...(user.role === 'admin' ? [{ id: 'settings' }, { id: 'connectors' }] : [])].map((n) => n.id)), [nav, apps, user.role]);
   const home = nav[0]?.id || 'team-chat';
   const view = allowed.has(route.view) ? route.view : home;
 
@@ -140,7 +162,7 @@ const Shell: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLogout 
             {(appsOpen || collapsed) && apps.map((n) => <Item key={n.id} item={n} indent />)}
           </div>
         )}
-        {user.role === 'admin' && <div className="pt-2"><Item item={{ id: 'settings', label: 'Settings', icon: 'Settings', roles: ['admin'] }} /></div>}
+        {user.role === 'admin' && <div className="space-y-0.5 pt-2"><Item item={{ id: 'connectors', label: 'Connectors', icon: 'Cloud', roles: ['admin'] }} /><Item item={{ id: 'settings', label: 'Settings', icon: 'Settings', roles: ['admin'] }} /></div>}
       </nav>
       <div className="border-t border-slate-100 p-3">
         <div className={`flex items-center gap-2.5 ${collapsed ? 'justify-center' : ''}`}>
@@ -171,6 +193,7 @@ const Shell: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLogout 
       case 'whatsapp': return <WhatsAppManagerView currentUser={user} />;
       case 'meta-ads': return <MetaAdsView />;
       case 'settings': return <SettingsView />;
+      case 'connectors': return <ConnectorsView />;
       default: return null;
     }
   })();

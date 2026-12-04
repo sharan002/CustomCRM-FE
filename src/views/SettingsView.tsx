@@ -218,16 +218,16 @@ const IntegrationsTab: React.FC = () => {
   return (
     <div className="space-y-4">
       <Card title="Webhook URL">
-        <p className="mb-2 text-sm text-slate-600">In Meta for Developers → your app → Webhooks, set the callback URL below for <b>WhatsApp Business Account</b> and <b>Page</b> (leadgen), with the same verify token as <code>WA_VERIFY_TOKEN</code>.</p>
+        <p className="mb-2 text-sm text-slate-600">In Meta for Developers → your app → Webhooks, set the callback URL below for <b>WhatsApp Business Account</b> and <b>Page</b> (leadgen), with the verify token from Connectors → WhatsApp Cloud API.</p>
         <div className="flex gap-2"><input readOnly className="input font-mono text-xs" value={d.webhookUrl} onFocus={(e) => e.target.select()} /><button className="btn-secondary" onClick={() => { navigator.clipboard.writeText(d.webhookUrl); toast.success('Copied'); }}><Icons.Copy className="h-4 w-4" /></button></div>
-        {!/^https:/.test(d.webhookUrl) && <p className="mt-2 text-xs text-amber-600">Set <code>PUBLIC_URL</code> to your public https address so this URL is correct.</p>}
+        {!/^https:/.test(d.webhookUrl) && <p className="mt-2 text-xs text-amber-600">Set the <b>Public backend URL</b> (Connectors → Domain & server) to your public https address so this URL is correct.</p>}
       </Card>
       <Card title="Connection status" pad={false}>
         <ul className="divide-y divide-slate-100">{rows.map(([k, label, env]) => (
           <li key={k} className="flex items-center justify-between gap-3 px-5 py-3"><div><p className="text-sm font-semibold text-slate-800">{label}</p><p className="text-xs text-slate-400">{env}</p></div><Badge color={d.integrations[k] ? '#10b981' : '#94a3b8'}>{d.integrations[k] ? 'Connected' : 'Not set'}</Badge></li>
         ))}</ul>
       </Card>
-      <p className="text-xs text-slate-400">Credentials live in the backend <code>.env</code> file and are never shown here. Restart the backend after changing them.</p>
+      <p className="text-xs text-slate-400">Add or change credentials in <b>Connectors</b> (sidebar). Secrets are stored encrypted, applied instantly and never shown again after saving.</p>
     </div>
   );
 };

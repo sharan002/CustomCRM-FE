@@ -22,6 +22,8 @@ export const TemplateDetailsView: React.FC<Props> = ({
 }) => {
   const [template, setTemplate] = useState<WaTemplate | null>(null);
   const [analytics, setAnalytics] = useState<WaTemplateAnalytics | null>(null);
+  // Symbol of the WhatsApp account's billing currency (₹ for INR — unchanged for existing Indian accounts).
+  const cur = (() => { try { return new Intl.NumberFormat('en', { style: 'currency', currency: analytics?.currency || 'INR', currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency')?.value || '₹'; } catch { return '₹'; } })();
   const [dateRange, setDateRange] = useState({ startDate: '', endDate: '' });
   const [rangeDays, setRangeDays] = useState<number>(7);
   const [loading, setLoading] = useState(true);
@@ -348,7 +350,7 @@ export const TemplateDetailsView: React.FC<Props> = ({
                   <span className="text-slate-400 cursor-help" title="Total conversation charges incurred for this template">ⓘ</span>
                 </div>
                 <div className="text-3xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
-                  ₹{analytics ? analytics.amountSpent.toFixed(2) : '0.00'}
+                  {cur}{analytics ? analytics.amountSpent.toFixed(2) : '0.00'}
                 </div>
               </div>
 
@@ -358,7 +360,7 @@ export const TemplateDetailsView: React.FC<Props> = ({
                   <span className="text-slate-400 cursor-help" title="Average cost incurred per successfully delivered message">ⓘ</span>
                 </div>
                 <div className="text-3xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
-                  ₹{analytics ? analytics.costPerDelivered.toFixed(2) : '0.00'}
+                  {cur}{analytics ? analytics.costPerDelivered.toFixed(2) : '0.00'}
                 </div>
               </div>
             </div>
@@ -464,7 +466,7 @@ export const TemplateDetailsView: React.FC<Props> = ({
                         <div className="font-bold text-slate-200 border-b border-slate-700/60 pb-1 flex items-center justify-between">
                           <span>{analytics.dailyPoints[hoveredTrendIdx].date}</span>
                           {analytics.dailyPoints[hoveredTrendIdx].cost > 0 && (
-                            <span className="text-emerald-400 font-mono text-[10px]">₹{analytics.dailyPoints[hoveredTrendIdx].cost}</span>
+                            <span className="text-emerald-400 font-mono text-[10px]">{cur}{analytics.dailyPoints[hoveredTrendIdx].cost}</span>
                           )}
                         </div>
                         <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] pt-0.5">
