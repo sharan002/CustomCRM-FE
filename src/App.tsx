@@ -6,6 +6,7 @@ import { Icons } from './components/Icons';
 import { Loading, Overlays, Avatar } from './components/ui';
 import { Login } from './views/Login';
 import { WorkspaceBanners, TrialEnded } from './views/PlanView';
+import { arrangeMenus, type Menu } from './lib/navigation';
 import type { Role, Settings, SetupStatus, User, WorkspaceFeature } from './types';
 
 // Every screen is code-split so the first load stays small.
@@ -31,6 +32,11 @@ const SettingsView = L(() => import('./views/SettingsView'), 'SettingsView');
 const ConnectorsView = L(() => import('./views/ConnectorsView'), 'ConnectorsView');
 const SetupWizard = L(() => import('./views/SetupWizard'));
 const PlanView = L(() => import('./views/PlanView'), 'PlanView');
+const Onboarding = L(() => import('./views/Onboarding'), 'Onboarding');
+const ModuleView = L(() => import('./views/ModuleView'), 'ModuleView');
+const StudioView = L(() => import('./views/StudioView'), 'StudioView');
+const ExtensionFrame = L(() => import('./components/ExtensionFrame'), 'ExtensionFrame');
+const AssistantLauncher = L(() => import('./components/AssistantLauncher'), 'AssistantLauncher');
 // SaaS: public sign-up / password pages and the platform admin panel (#/admin)
 const Signup = L(() => import('./views/auth/Signup'), 'Signup');
 const ForgotPassword = L(() => import('./views/auth/PasswordPages'), 'ForgotPassword');
@@ -138,39 +144,29 @@ const CrmApp: React.FC<{ route: string }> = ({ route }) => {
 
 const Shell: React.FC<{ user: User; onLogout: () => void; impersonatedBy?: string | null }> = ({ user, onLogout, impersonatedBy }) => {
   // settings are read through context so edits in Settings re-render the nav immediately
-  const { settings } = useApp();
+  const { settings, refreshSettings } = useApp();
   const [route, setRoute] = useState<{ view: string; params: any }>({ view: parseHash(), params: null });
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [appsOpen, setAppsOpen] = useState(true);
   // SaaS plan: modules outside the workspace's plan are hidden (the API refuses them too)
+  // SaaS plan: modules outside the workspace's plan are hidden (the API refuses them too)
   const features = settings.workspace?.features;
-  const featureOn = useCallback((n: NavItem) => !n.feature || !features || features[n.feature] !== false, [features]);
+  const studioOn = user.role === 'admin' && (!features || features.studio !== false);
 
-  const nav: NavItem[] = useMemo(() => [
-    { id: 'dashboard', label: 'Dashboard', icon: 'LayoutGrid', roles: ['admin', 'user'] },
-    { id: 'leads', label: settings.labels.leads, icon: 'Members', roles: ['admin', 'user'] },
-    { id: 'purchased', label: settings.labels.purchased, icon: 'ShoppingBag', roles: ['admin', 'user'] },
-    { id: 'revenue', label: 'Revenue', icon: 'DollarSign', roles: ['admin', 'user'] },
-    { id: 'notes', label: 'Notes & Sheets', icon: 'FileText', roles: ['admin', 'user', 'hr'] },
-    { id: 'daily-report', label: 'Daily Report', icon: 'DailyReportIcon', roles: ['admin', 'user'] },
-    { id: 'statistics', label: 'Statistics', icon: 'BarChart3', roles: ['admin', 'user'] },
-    { id: 'ai-mentor', label: 'AI Mentor', icon: 'Bot', roles: ['admin', 'user'] },
-    { id: 'sales-training', label: 'Sales Training', icon: 'Presentation', roles: ['admin', 'user'] },
-    { id: 'employees', label: 'Employees', icon: 'UserCheck', roles: ['admin', 'hr'], feature: 'attendance' },
-    { id: 'hr-management', label: 'HR Management', icon: 'UserCog', roles: ['admin'] },
-    { id: 'hr-portal', label: 'HR Portal', icon: 'Briefcase', roles: ['admin', 'hr'], feature: 'hr' },
-    { id: 'review-meeting', label: 'Review Meeting', icon: 'CalendarCheck', roles: ['admin', 'user'] },
-    { id: 'team-chat', label: 'Team Chat', icon: 'MessageSquare', roles: ['admin', 'user', 'hr'] },
-  ].filter((n) => n.roles.includes(user.role) && featureOn(n as NavItem)) as NavItem[], [settings.labels, user.role, featureOn]);
+  // Sidebar = built-in screens + custom modules + published Studio pages, arranged in Settings → Menus & modules.
+  const menus = useMemo(() => arrangeMenus(settings), [settings]);
+  // Screens this user may open. Hidden menus stay reachable (links, Studio pages): hiding only affects the sidebar.
+  const permitted = useMemo(() => menus.filter((m) => m.roles.includes(user.role)), [menus, user.role]);
+  const toItem = (m: Menu): NavItem => ({ id: m.id, label: m.label, icon: m.icon, roles: m.roles });
+  const nav: NavItem[] = useMemo(() => permitted.filter((m) => m.visible && m.group === 'main').map(toItem), [permitted]);
+  const apps: NavItem[] = useMemo(() => permitted.filter((m) => m.visible && m.group === 'apps').map(toItem), [permitted]);
 
-  const apps: NavItem[] = useMemo(() => [
-    { id: 'whatsapp', label: 'WhatsApp Manager', icon: 'WhatsApp', roles: ['admin', 'user'], feature: 'whatsapp' },
-    { id: 'meta-ads', label: 'Meta Ads Manager', icon: 'Meta', roles: ['admin'], feature: 'metaAds' },
-  ].filter((n) => n.roles.includes(user.role) && featureOn(n as NavItem)) as NavItem[], [user.role, featureOn]);
-
-  const allowed = useMemo(() => new Set([...nav, ...apps, ...(user.role === 'admin' ? [{ id: 'settings' }, { id: 'connectors' }, { id: 'plan' }] : [])].map((n) => n.id)), [nav, apps, user.role]);
-  const home = nav[0]?.id || 'team-chat';
+  const allowed = useMemo(() => new Set([
+    ...permitted.map((m) => m.id),
+    ...(user.role === 'admin' ? ['settings', 'connectors', 'plan', ...(studioOn ? ['studio'] : [])] : []),
+  ]), [permitted, user.role, studioOn]);
+  const home = nav[0]?.id || apps[0]?.id || (user.role === 'admin' ? 'settings' : permitted[0]?.id || 'team-chat');
   const view = allowed.has(route.view) ? route.view : home;
 
   useEffect(() => {
@@ -210,7 +206,7 @@ const Shell: React.FC<{ user: User; onLogout: () => void; impersonatedBy?: strin
             {(appsOpen || collapsed) && apps.map((n) => <Item key={n.id} item={n} indent />)}
           </div>
         )}
-        {user.role === 'admin' && <div className="space-y-0.5 pt-2"><Item item={{ id: 'connectors', label: 'Connectors', icon: 'Cloud', roles: ['admin'] }} /><Item item={{ id: 'settings', label: 'Settings', icon: 'Settings', roles: ['admin'] }} />{settings.workspace && <Item item={{ id: 'plan', label: 'Plan & usage', icon: 'Crown', roles: ['admin'] }} />}</div>}
+        {user.role === 'admin' && <div className="space-y-0.5 pt-2">{studioOn && <Item item={{ id: 'studio', label: 'AI Studio', icon: 'Sparkles', roles: ['admin'] }} />}<Item item={{ id: 'connectors', label: 'Connectors', icon: 'Cloud', roles: ['admin'] }} /><Item item={{ id: 'settings', label: 'Settings', icon: 'Settings', roles: ['admin'] }} />{settings.workspace && <Item item={{ id: 'plan', label: 'Plan & usage', icon: 'Crown', roles: ['admin'] }} />}</div>}
       </nav>
       <div className="border-t border-slate-100 p-3">
         <div className={`flex items-center gap-2.5 ${collapsed ? 'justify-center' : ''}`}>
@@ -243,9 +239,27 @@ const Shell: React.FC<{ user: User; onLogout: () => void; impersonatedBy?: strin
       case 'settings': return <SettingsView />;
       case 'connectors': return <ConnectorsView />;
       case 'plan': return <PlanView />;
-      default: return null;
+      case 'studio': return <StudioView />;
+      default: {
+        if (view.startsWith('mod:')) return <ModuleView moduleKey={view.slice(4)} />;
+        if (view.startsWith('ext:')) {
+          const page = (settings.extensions?.pages || []).find((p) => `ext:${p.id}` === view);
+          if (!page || !settings.extensions?.jobId) return null;
+          return (
+            <div className="-m-4 h-[calc(100dvh-3.5rem)] sm:-m-6 lg:h-[100dvh]">
+              <ExtensionFrame jobId={settings.extensions.jobId} pageId={page.id} title={page.title} allowedViews={allowed} onNavigate={(v: string) => go(v)} />
+            </div>
+          );
+        }
+        return null;
+      }
     }
   })();
+
+  // New workspace: the admin answers the setup questions first (industry → tailored pipeline, fields and wording).
+  if (user.role === 'admin' && settings.onboarding?.completed === false) {
+    return <Suspense fallback={<Fallback />}><div className="h-full overflow-y-auto"><Onboarding onDone={() => { refreshSettings().catch(() => {}); }} /></div></Suspense>;
+  }
 
   return (
     <NavContext.Provider value={{ go, params: route.params }}>
@@ -254,6 +268,7 @@ const Shell: React.FC<{ user: User; onLogout: () => void; impersonatedBy?: strin
         {mobileOpen && <div className="fixed inset-0 z-50 flex lg:hidden"><div className="h-full">{sidebar}</div><div className="flex-1 bg-slate-900/40" onClick={() => setMobileOpen(false)} /></div>}
         <main className="flex min-w-0 flex-1 flex-col">
           <WorkspaceBanners workspace={settings.workspace} isAdmin={user.role === 'admin'} impersonatedBy={impersonatedBy} onOpenPlan={() => go('plan')} />
+          {user.role === 'admin' && view !== 'settings' && <Suspense fallback={null}><AssistantLauncher /></Suspense>}
           <header className="flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:hidden">
             <button onClick={() => setMobileOpen(true)} className="rounded p-1.5 text-slate-600 hover:bg-slate-100"><Icons.Menu className="h-5 w-5" /></button>
             <span className="text-sm font-bold">{settings.brand.name}</span>

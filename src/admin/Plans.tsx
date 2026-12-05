@@ -4,7 +4,7 @@ import { ErrorBox, Field, Loading, Modal, PageHeader, Toggle, confirmDialog, toa
 import { FEATURE_LABELS, money, papi, type PPlan } from './api';
 import type { WorkspaceFeature } from '../types';
 
-const EMPTY: PPlan = { key: '', name: '', description: '', price: 0, currency: 'INR', interval: 'month', maxUsers: 5, maxLeads: 5000, features: { ai: true, whatsapp: true, metaAds: false, hr: false, attendance: false }, public: true, active: true, sort: 10 };
+const EMPTY: PPlan = { key: '', name: '', description: '', price: 0, currency: 'INR', interval: 'month', maxUsers: 5, maxLeads: 5000, features: { ai: true, whatsapp: true, metaAds: false, hr: false, attendance: false, studio: false }, public: true, active: true, sort: 10 };
 
 const Plans: React.FC = () => {
   const [plans, setPlans] = useState<PPlan[] | null>(null);

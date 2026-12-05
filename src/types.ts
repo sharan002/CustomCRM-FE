@@ -28,7 +28,7 @@ export interface CustomField {
 export interface ScheduleConfig { enabled: boolean; time: string; days: number[]; maxTurns?: number; topics?: string[]; questionCount?: number }
 
 // ─── SaaS workspace (tenant) ─────────────────────────────────────────────────
-export type WorkspaceFeature = 'ai' | 'whatsapp' | 'metaAds' | 'hr' | 'attendance';
+export type WorkspaceFeature = 'ai' | 'whatsapp' | 'metaAds' | 'hr' | 'attendance' | 'studio';
 export interface WorkspaceInfo {
   id: string; slug: string; name: string; legacy: boolean;
   plan: { key: string; name: string; price: number; currency: string } | null;
@@ -61,7 +61,61 @@ export interface Settings {
   revenue: { enabled: boolean; defaultInstallments: number };
   /** Workspace timezone (IANA), set by the server's TIMEZONE setting. */
   timezone?: string;
+  /** completed=false → the admin still has to answer the setup questions (new sign-ups only). */
+  onboarding?: { completed: boolean; skipped?: boolean };
+  /** Custom record modules (Patients, Properties, Site visits…): each has its own sidebar menu "mod:<key>". */
+  modules?: CustomModule[];
+  /** Sidebar order / names / visibility. Menus that are not listed keep their default place. */
+  navigation?: { items: NavConfigItem[] };
+  /** Published AI Studio pages ("ext:<id>" menus) and the host they are served from. */
+  extensions?: { jobId: string; pages: StudioPage[]; baseUrl: string };
 }
+
+// ── Custom modules, sidebar menus, AI Studio ────────────────────────────────
+export interface CustomModule {
+  key: string; label: string; singular: string; description: string; icon: string;
+  roles: Role[]; titleField: string; fields: CustomField[];
+}
+export interface NavConfigItem { id: string; label: string; visible: boolean }
+export interface ModuleRecord { _id: string; data: Record<string, any>; title: string; createdBy: string; updatedBy: string; createdAt: string; updatedAt: string }
+export interface StudioPage { id: string; title: string; icon: string }
+export type StudioJobStatus = 'queued' | 'running' | 'built' | 'failed' | 'cancelled';
+export interface StudioJob {
+  id: string; request: string; requestedBy: string; status: StudioJobStatus; summary: string; pages: StudioPage[]; files: string[];
+  costUsd: number; error: string; baseJobId: string | null; createdAt: string; claimedAt: string | null; finishedAt: string | null;
+  log?: { at: string; text: string }[];
+}
+export interface StudioStatus { configured: boolean; publicUrl: string; dailyLimit: number; published: { jobId: string; pages: StudioPage[] }; jobs: StudioJob[] }
+
+// ── AI customization (onboarding questions + "Customize with AI") ───────────
+export interface ConfigChange { kind: 'add' | 'remove' | 'change'; area: string; text: string }
+export interface EditableSetup {
+  industry: string;
+  labels: Settings['labels'];
+  stages: { key: string; label: string; type: StageType; color: string }[];
+  customFields: { key: string; label: string; type: FieldType; options: string[]; required: boolean; showInList: boolean; section: string; helpText: string }[];
+  sources: string[]; products: string[]; lostReasons: string[];
+  modules?: { key: string; label: string; singular: string; icon: string; roles: Role[]; description: string; titleField: string; fields: EditableSetup['customFields'] }[];
+  navigation?: NavConfigItem[];
+}
+export interface OnboardingAnswers {
+  industry: string; industryOther: string; businessType: string; offering: string; sources: string[];
+  salesProcess: string; mustCapture: string; teamSize: string; currency: string;
+}
+export interface OnboardingQuestions {
+  industries: { key: string; label: string; description: string; sources: string[]; modules: string[] }[];
+  businessTypes: { key: string; label: string }[];
+  teamSizes: string[];
+  currencies: string[];
+  completed: boolean;
+  aiAvailable: boolean;
+  answers: OnboardingAnswers | null;
+  company: string;
+  currency: string;
+}
+export interface OnboardingPreview { proposalId: string; source: 'ai' | 'template'; summary: string; notice: string; preview: EditableSetup }
+export interface AiProposal { id: string; explanation: string; changes: ConfigChange[]; removals: boolean; status: 'pending' | 'applied' | 'discarded'; createdAt: string }
+export interface AiChangeRecord { id: string; by: string; reason: string; changes: ConfigChange[]; createdAt: string; undoneAt: string | null; undoneBy: string }
 
 export interface Remark { _id?: string; remark: string; by?: string; timestamp: string }
 export interface Installment { _id?: string; number?: number; dueDate: string | null; amount: number; status: 'Pending' | 'Paid'; paidAt?: string | null; method?: string; reference?: string }

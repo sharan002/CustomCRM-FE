@@ -5,7 +5,7 @@ import { Spinner } from '../../components/ui';
 import { AuthLayout, go } from './AuthLayout';
 import type { SaasConfig, SaasPlan, Settings, User } from '../../types';
 
-const FEATURE_LABELS: Record<string, string> = { whatsapp: 'WhatsApp inbox & campaigns', ai: 'AI assistant, mentor & training', metaAds: 'Meta (Facebook/Instagram) ads', hr: 'HR portal', attendance: 'Attendance & timesheets' };
+const FEATURE_LABELS: Record<string, string> = { whatsapp: 'WhatsApp inbox & campaigns', ai: 'AI assistant, mentor & training', metaAds: 'Meta (Facebook/Instagram) ads', hr: 'HR portal', attendance: 'Attendance & timesheets', studio: 'AI Studio — custom pages built for you' };
 const money = (p: SaasPlan) => (p.price === 0 ? 'Free' : `${p.currency === 'INR' ? '₹' : p.currency === 'USD' ? '$' : p.currency === 'EUR' ? '€' : `${p.currency} `}${p.price.toLocaleString()}/${p.interval === 'year' ? 'yr' : 'mo'}`);
 const limit = (n: number, what: string) => (n ? `Up to ${n.toLocaleString()} ${what}` : `Unlimited ${what}`);
 

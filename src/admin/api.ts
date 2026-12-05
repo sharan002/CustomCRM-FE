@@ -88,7 +88,7 @@ export const papi = {
   audit: (q: Record<string, string | number>) => req<{ entries: AuditEntry[]; total: number; page: number; pages: number }>('GET', `/platform/audit?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== '').map(([k, v]) => [k, String(v)]))}`),
 };
 
-export const FEATURE_LABELS: Record<WorkspaceFeature, string> = { ai: 'AI (platform key)', whatsapp: 'WhatsApp', metaAds: 'Meta Ads', hr: 'HR portal', attendance: 'Attendance' };
+export const FEATURE_LABELS: Record<WorkspaceFeature, string> = { ai: 'AI (platform key)', whatsapp: 'WhatsApp', metaAds: 'Meta Ads', hr: 'HR portal', attendance: 'Attendance', studio: 'AI Studio (custom pages, Claude)' };
 export const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 export const fmtDateTime = (d?: string | null) => (d ? new Date(d).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 export const ago = (d?: string | null) => {

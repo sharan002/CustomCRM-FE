@@ -3,15 +3,17 @@ import { api, ApiError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { Badge, Card, Field, Loading, Modal, PageHeader, Tabs, TagInput, Toggle, toast } from '../components/ui';
 import { PromptEditor } from '../components/PromptEditor';
+import { AiCustomizer } from '../components/AiCustomizer';
+import { FieldListEditor } from '../components/FieldListEditor';
+import { MenusTab } from './settings/MenusTab';
 import { Icons } from '../components/Icons';
-import type { CustomField, FieldType, Settings, Stage, StageType, Temperature } from '../types';
+import type { CustomField, Settings, Stage, StageType, Temperature } from '../types';
 
 const META_EVENTS = ['', 'Lead', 'Contact', 'Schedule', 'SubmitApplication', 'CompleteRegistration', 'InitiateCheckout', 'AddToCart', 'ViewContent', 'Subscribe', 'StartTrial', 'Purchase'];
 const STAGE_TYPES: { v: StageType; l: string; help: string }[] = [
   { v: 'open', l: 'Open', help: 'Still being worked' }, { v: 'won', l: 'Won', help: 'Counts as a sale / purchase' },
   { v: 'lost', l: 'Lost', help: 'Deal fell through (asks for a reason)' }, { v: 'junk', l: 'Junk', help: 'Not a real lead' },
 ];
-const FIELD_TYPES: FieldType[] = ['text', 'textarea', 'number', 'currency', 'date', 'select', 'multiselect', 'checkbox', 'email', 'phone', 'url'];
 const PALETTE = ['#3b82f6', '#06b6d4', '#8b5cf6', '#f59e0b', '#f97316', '#10b981', '#ef4444', '#94a3b8', '#ec4899', '#14b8a6'];
 
 export const SettingsView: React.FC = () => {
@@ -32,12 +34,15 @@ export const SettingsView: React.FC = () => {
   };
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setD((x) => ({ ...x, [k]: v }));
 
-  const tabs = [{ id: 'general', label: 'General' }, { id: 'pipeline', label: 'Pipeline' }, { id: 'fields', label: 'Custom fields' }, { id: 'lists', label: 'Lists' }, { id: 'assignment', label: 'Assignment' }, { id: 'integrations', label: 'Integrations' }, { id: 'ai', label: 'AI' }];
+  const tabs = [{ id: 'customize', label: 'Customize with AI' }, { id: 'general', label: 'General' }, { id: 'menus', label: 'Menus & modules' }, { id: 'pipeline', label: 'Pipeline' }, { id: 'fields', label: 'Custom fields' }, { id: 'lists', label: 'Lists' }, { id: 'assignment', label: 'Assignment' }, { id: 'integrations', label: 'Integrations' }, { id: 'ai', label: 'AI' }];
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
       <PageHeader title="Settings" subtitle="Everything here applies to the whole workspace immediately" />
       <Tabs tabs={tabs} active={tab} onChange={setTab} />
+
+      {tab === 'customize' && <AiCustomizer />}
+      {tab === 'menus' && <MenusTab />}
 
       {tab === 'general' && (
         <div className="space-y-4">
@@ -150,33 +155,14 @@ const MoveLeadsModal: React.FC<{ blocked: { key: string; n: number }[]; stages: 
 };
 
 // ─── Custom fields ──────────────────────────────────────────────────────────
-const FieldsTab: React.FC<{ fields: CustomField[]; onChange: (f: CustomField[]) => void; busy: boolean; onSave: () => void }> = ({ fields, onChange, busy, onSave }) => {
-  const upd = (i: number, p: Partial<CustomField>) => onChange(fields.map((f, k) => (k === i ? { ...f, ...p } : f)));
-  const add = () => onChange([...fields, { key: '', label: '', type: 'text', options: [], required: false, showInList: false, filterable: true, section: '', helpText: '' }]);
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-slate-600">Add the fields your business needs — budget, ad spend, website, service interest… They show on the lead form and drawer, can appear as list columns, and can be used in custom filters.</p>
-      {fields.length === 0 && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">No custom fields yet.</p>}
-      <div className="space-y-2">{fields.map((f, i) => (
-        <div key={f.key || `n${i}`} className="rounded-xl border border-slate-200 bg-white p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <input className="input !w-48" placeholder="Field label" value={f.label} onChange={(e) => upd(i, { label: e.target.value })} />
-            <select className="input !w-36" value={f.type} onChange={(e) => upd(i, { type: e.target.value as FieldType })}>{FIELD_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
-            <input className="input !w-44" placeholder="Section (optional)" value={f.section || ''} onChange={(e) => upd(i, { section: e.target.value })} />
-            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={f.required} onChange={(e) => upd(i, { required: e.target.checked })} /> Required</label>
-            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={f.showInList} onChange={(e) => upd(i, { showInList: e.target.checked })} /> Show in list</label>
-            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={f.filterable} onChange={(e) => upd(i, { filterable: e.target.checked })} /> Filterable</label>
-            {f.key && <span className="text-[10px] text-slate-400" title="Internal key (can't change)">{f.key}</span>}
-            <button className="ml-auto p-1.5 text-slate-300 hover:text-red-600" onClick={() => onChange(fields.filter((_, k) => k !== i))}><Icons.Trash className="h-4 w-4" /></button>
-          </div>
-          {(f.type === 'select' || f.type === 'multiselect') && <div className="mt-2"><TagInput value={f.options} onChange={(o) => upd(i, { options: o })} placeholder="Add options and press Enter" /></div>}
-        </div>
-      ))}</div>
-      <div className="flex items-center justify-between"><button className="btn-secondary" onClick={add}><Icons.Plus className="h-4 w-4" /> Add field</button><button className="btn-primary" disabled={busy} onClick={onSave}>Save fields</button></div>
-      <p className="text-xs text-slate-400">Deleting a field hides it but keeps existing values on leads.</p>
-    </div>
-  );
-};
+const FieldsTab: React.FC<{ fields: CustomField[]; onChange: (f: CustomField[]) => void; busy: boolean; onSave: () => void }> = ({ fields, onChange, busy, onSave }) => (
+  <div className="space-y-4">
+    <p className="text-sm text-slate-600">Add the fields your business needs — budget, ad spend, website, service interest… They show on the lead form and drawer, can appear as list columns, and can be used in custom filters.</p>
+    <FieldListEditor fields={fields} onChange={onChange} />
+    <div className="flex justify-end"><button className="btn-primary" disabled={busy} onClick={onSave}>Save fields</button></div>
+    <p className="text-xs text-slate-400">Deleting a field hides it but keeps existing values on leads.</p>
+  </div>
+);
 
 // ─── Assignment & notifications ─────────────────────────────────────────────
 const AssignmentTab: React.FC<{ d: Settings; set: any; busy: boolean; onSave: () => void }> = ({ d, set, busy, onSave }) => {
