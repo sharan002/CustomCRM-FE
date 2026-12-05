@@ -5,10 +5,11 @@ import { Icons } from '../components/Icons';
 import type { ConnectorTestResult, Settings, SetupDbResult, SetupStatus, User } from '../types';
 
 type Auth = { token: string; user: User; settings: Settings };
+type Owner = { email: string; name: string };
 type Step = 'db' | 'admin' | 'done';
 
 const Steps: React.FC<{ step: Step }> = ({ step }) => {
-  const items: { id: Step; label: string }[] = [{ id: 'db', label: 'Database' }, { id: 'admin', label: 'Admin account' }, { id: 'done', label: 'Ready' }];
+  const items: { id: Step; label: string }[] = [{ id: 'db', label: 'Database' }, { id: 'admin', label: 'Platform owner' }, { id: 'done', label: 'Ready' }];
   const at = items.findIndex((i) => i.id === step);
   return (
     <ol className="mb-6 flex items-center justify-center gap-2 text-xs font-semibold">
@@ -40,18 +41,20 @@ const Secret: React.FC<{ value: string; onChange: (v: string) => void; placehold
   );
 };
 
+// First run of the SaaS platform: connect the database, then create the platform OWNER (admin panel account).
+// Customers then create their own CRM workspaces themselves at #/signup.
 export const SetupWizard: React.FC<{
   status: SetupStatus;
-  onDone: (auth: Auth, goTo?: string) => void;   // admin created → open the CRM
-  onReady: () => void;                            // existing workspace found → go to the normal sign-in
-}> = ({ status, onDone, onReady }) => {
+  onDone?: (auth: Auth, goTo?: string) => void;   // (kept for compatibility)
+  onReady: () => void;                             // setup finished / existing installation → leave the wizard
+}> = ({ status, onReady }) => {
   const [step, setStep] = useState<Step>(status.needsAdmin ? 'admin' : 'db');
   const [code, setCode] = useState('');
   const [uri, setUri] = useState('');
   const [tested, setTested] = useState<{ uri: string; r: ConnectorTestResult } | null>(null);
   const [db, setDb] = useState<SetupDbResult | null>(null);
   const [form, setForm] = useState({ companyName: '', username: '', email: '', phone: '', password: '', confirm: '' });
-  const [auth, setAuth] = useState<Auth | null>(null);
+  const [owner, setOwner] = useState<Owner | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -77,8 +80,9 @@ export const SetupWizard: React.FC<{
   const pwMismatch = form.confirm.length > 0 && form.password !== form.confirm;
   const adminReady = form.username.trim().length >= 3 && /\S+@\S+\.\S+/.test(form.email) && form.password.length >= 8 && form.password === form.confirm && !codeMissing;
   const createAdmin = () => wrap(async () => {
-    const r = await api.setupAdmin({ code: code.trim(), companyName: form.companyName.trim(), username: form.username.trim(), email: form.email.trim(), phone: form.phone.trim(), password: form.password });
-    setAuth({ token: r.accessToken, user: r.user, settings: r.settings });
+    const r = await api.setupAdmin({ code: code.trim(), companyName: form.companyName.trim(), username: form.username.trim(), email: form.email.trim(), phone: '', password: form.password });
+    localStorage.setItem('platform_token', r.platformToken); // signed in to the admin panel
+    setOwner({ email: r.admin.email, name: r.admin.name });
     setStep('done');
   });
 
@@ -87,8 +91,8 @@ export const SetupWizard: React.FC<{
       <div className="card w-full max-w-lg p-7">
         <div className="mb-5 text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 text-white"><Icons.Sparkles className="h-6 w-6" /></div>
-          <h1 className="text-xl font-bold text-slate-900">Welcome — let’s set up your CRM</h1>
-          <p className="mt-1 text-sm text-slate-500">Two quick steps. You can change everything later in Connectors and Settings.</p>
+          <h1 className="text-xl font-bold text-slate-900">Welcome — let’s set up your CRM platform</h1>
+          <p className="mt-1 text-sm text-slate-500">Two quick steps. Everything else is managed later in the admin panel.</p>
         </div>
         <Steps step={step} />
         {children}
@@ -100,7 +104,7 @@ export const SetupWizard: React.FC<{
   if (db && db.phase === 'ready') {
     return shell(
       <div className="space-y-4">
-        <Alert kind="ok">Connected — this database already has a CRM workspace with an administrator, so there is nothing to create.</Alert>
+        <Alert kind="ok">Connected — this database already has a platform owner or a CRM, so there is nothing to create.</Alert>
         <button className="btn-primary w-full py-2.5" onClick={onReady}>Continue to sign in</button>
       </div>,
     );
@@ -111,7 +115,7 @@ export const SetupWizard: React.FC<{
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (busy || !trimmed || codeMissing) return; testedOk ? saveDb() : testDb(); }}>
         <div>
           <h2 className="text-base font-bold text-slate-900">1 · Connect your database</h2>
-          <p className="mt-1 text-sm text-slate-500">All your leads and settings are stored in your own MongoDB database. Paste its connection string.</p>
+          <p className="mt-1 text-sm text-slate-500">The platform and every customer workspace (each in its own database) live on this MongoDB server. Paste its connection string.</p>
         </div>
         {needCode && (
           <div>
@@ -153,8 +157,8 @@ export const SetupWizard: React.FC<{
     return shell(
       <form className="space-y-3.5" onSubmit={(e) => { e.preventDefault(); if (!busy && adminReady) createAdmin(); }}>
         <div>
-          <h2 className="text-base font-bold text-slate-900">2 · Create the administrator</h2>
-          <p className="mt-1 text-sm text-slate-500">This account has full access. You add your team afterwards in HR Management.</p>
+          <h2 className="text-base font-bold text-slate-900">2 · Create the platform owner</h2>
+          <p className="mt-1 text-sm text-slate-500">This account runs the admin panel: customer workspaces, plans, sign-ups and the WhatsApp/Meta app. Customers create their own CRM accounts.</p>
         </div>
         {!db && <Alert kind="ok">✓ Database connected.</Alert>}
         {needCode && status.needsAdmin && (
@@ -163,43 +167,44 @@ export const SetupWizard: React.FC<{
             <input id="setup-code2" className="input font-mono uppercase tracking-wider" value={code} onChange={(e) => setCode(e.target.value)} placeholder="XXXX-XXXX" autoComplete="off" />
           </div>
         )}
-        <div><label className="label" htmlFor="s-company">Company name</label><input id="s-company" className="input" value={form.companyName} onChange={(e) => set('companyName')(e.target.value)} placeholder="Acme Realty" autoFocus maxLength={80} /></div>
+        <div><label className="label" htmlFor="s-company">Platform name</label><input id="s-company" className="input" value={form.companyName} onChange={(e) => set('companyName')(e.target.value)} placeholder="e.g. Botkovai CRM" autoFocus maxLength={60} /></div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><label className="label" htmlFor="s-user">Admin username</label><input id="s-user" className="input" value={form.username} onChange={(e) => set('username')(e.target.value)} autoComplete="username" placeholder="e.g. admin" /></div>
+          <div><label className="label" htmlFor="s-user">Your name</label><input id="s-user" className="input" value={form.username} onChange={(e) => set('username')(e.target.value)} autoComplete="name" /></div>
           <div><label className="label" htmlFor="s-email">Email</label><input id="s-email" className="input" type="email" value={form.email} onChange={(e) => set('email')(e.target.value)} autoComplete="email" placeholder="you@company.com" /></div>
         </div>
-        <div><label className="label" htmlFor="s-phone">Mobile number <span className="font-normal normal-case text-slate-400">(optional)</span></label><input id="s-phone" className="input" value={form.phone} onChange={(e) => set('phone')(e.target.value)} autoComplete="tel" placeholder="+91 98765 43210" /></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><label className="label" htmlFor="s-pw">Password</label><Secret id="s-pw" value={form.password} onChange={set('password')} autoComplete="new-password" placeholder="At least 8 characters" /></div>
           <div><label className="label" htmlFor="s-pw2">Confirm password</label><Secret id="s-pw2" value={form.confirm} onChange={set('confirm')} autoComplete="new-password" /></div>
         </div>
         {pwMismatch && <p className="text-xs text-red-600">The two passwords do not match.</p>}
         {error && <Alert kind="error">{error}</Alert>}
-        <button className="btn-primary w-full py-2.5" disabled={busy || !adminReady}>{busy ? <Spinner className="h-4 w-4 !text-white" /> : 'Create admin & finish'}</button>
+        <button className="btn-primary w-full py-2.5" disabled={busy || !adminReady}>{busy ? <Spinner className="h-4 w-4 !text-white" /> : 'Create owner & finish'}</button>
       </form>,
     );
   }
 
   // ── done ──
   const generated = db?.generated || [];
+  const signupLink = `${window.location.origin}${window.location.pathname}#/signup`;
   return shell(
     <div className="space-y-4">
       <div className="text-center">
         <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600"><Icons.Check className="h-6 w-6" /></div>
-        <h2 className="text-lg font-bold text-slate-900">{form.companyName.trim() ? `${form.companyName.trim()} is ready` : 'Your CRM is ready'}</h2>
-        <p className="mt-1 text-sm text-slate-500">You are signed in as <b>{auth?.user.username}</b> (administrator).</p>
+        <h2 className="text-lg font-bold text-slate-900">{form.companyName.trim() ? `${form.companyName.trim()} is ready` : 'Your platform is ready'}</h2>
+        <p className="mt-1 text-sm text-slate-500">You are signed in to the admin panel as <b>{owner?.email}</b>.</p>
       </div>
       <ul className="space-y-1.5 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
         <li>✓ Database connected and saved</li>
-        <li>✓ Administrator account created</li>
+        <li>✓ Platform owner created</li>
         {generated.length > 0 && <li>✓ Secure keys generated ({generated.join(', ')})</li>}
-        <li className="text-slate-500">Next: add your WhatsApp, OpenAI and Google Maps keys under <b>Connectors</b>.</li>
+        <li className="text-slate-500">Next, in the admin panel → Platform settings: your domain, email, AI key and the Meta app for one-click WhatsApp.</li>
       </ul>
-      {generated.includes('CONNECTORS_ENC_KEY') && <Alert kind="warn"><b>Back up the server’s <code>.env</code> file.</b> It holds the key that decrypts the credentials you save in Connectors — without it they would have to be entered again.</Alert>}
-      <div className="grid gap-2 sm:grid-cols-2">
-        <button className="btn-secondary py-2.5" onClick={() => auth && onDone(auth)}>Open dashboard</button>
-        <button className="btn-primary py-2.5" onClick={() => auth && onDone(auth, '/connectors')}>Set up connectors</button>
+      <div className="rounded-lg border border-slate-200 p-3 text-sm">
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Customers sign up here</p>
+        <code className="block truncate text-xs text-slate-700">{signupLink}</code>
       </div>
+      {generated.includes('CONNECTORS_ENC_KEY') && <Alert kind="warn"><b>Back up the server’s <code>.env</code> file.</b> It holds the key that decrypts the credentials saved by you and your customers — without it they would have to be entered again.</Alert>}
+      <button className="btn-primary w-full py-2.5" onClick={() => { window.location.hash = '/admin'; onReady(); }}>Open the admin panel</button>
     </div>,
   );
 };

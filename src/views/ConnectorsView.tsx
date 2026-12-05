@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { Badge, Drawer, ErrorBox, Field, Loading, PageHeader, Spinner, Toggle, confirmDialog, toast } from '../components/ui';
 import { Icons } from '../components/Icons';
+import { WhatsAppConnect } from '../components/WhatsAppConnect';
+import { MetaConnect } from '../components/MetaConnect';
 import type { ConnectorField, ConnectorGroup, ConnectorsMeta, ConnectorStatus, ConnectorTestResult } from '../types';
 
 const STATUS: Record<ConnectorStatus, { label: string; color: string }> = {
@@ -48,7 +50,7 @@ export const ConnectorsView: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
-      <PageHeader title="Connectors" subtitle="Paste your keys and links here. They apply instantly — no coding, no restart (except the database)."
+      <PageHeader title="Connectors" subtitle="Connect WhatsApp, Meta, AI and your website. Everything applies instantly — no coding needed."
         actions={<button className="btn-secondary" onClick={load}><Icons.RefreshCcw className="h-4 w-4" /> Refresh</button>} />
 
       {meta.restartPending.length > 0 && (
@@ -60,10 +62,10 @@ export const ConnectorsView: React.FC = () => {
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
         <span className="inline-flex items-center gap-1.5"><Icons.Lock className="h-3.5 w-3.5 text-emerald-600" /> Secrets are encrypted in your database and never shown again after saving.</span>
-        <span className="inline-flex items-center gap-1.5"><Icons.FileText className="h-3.5 w-3.5" /> {meta.envFile.enabled ? <>Also written to <code className="rounded bg-slate-100 px-1">.env</code> on the server.</> : <>Writing <code className="rounded bg-slate-100 px-1">.env</code> is turned off — values live in the database only.</>}</span>
+        <span className="inline-flex items-center gap-1.5"><Icons.FileText className="h-3.5 w-3.5" /> {meta.workspace ? <>Saved only in your workspace — no one else can use them.</> : meta.envFile.enabled ? <>Also written to <code className="rounded bg-slate-100 px-1">.env</code> on the server.</> : <>Writing <code className="rounded bg-slate-100 px-1">.env</code> is turned off — values live in the database only.</>}</span>
         <span className="ml-auto font-semibold text-slate-600">{connected} of {groups.length} active</span>
       </div>
-      {meta.encryption === 'JWT_SECRET' && (
+      {meta.encryption === 'JWT_SECRET' && !meta.workspace && (
         <p className="-mt-3 px-1 text-xs text-slate-400">Tip: set <code>CONNECTORS_ENC_KEY</code> in the backend <code>.env</code> so saved secrets don't depend on <code>JWT_SECRET</code>. Choose it once and never change it.</p>
       )}
 
@@ -91,13 +93,13 @@ export const ConnectorsView: React.FC = () => {
         })}
       </div>
 
-      {open && <Drawer onClose={() => setOpenId(null)} width="max-w-2xl"><ConnectorEditor key={open.id} group={open} meta={meta} onClose={() => setOpenId(null)} onSaved={onSaved} /></Drawer>}
+      {open && <Drawer onClose={() => setOpenId(null)} width="max-w-2xl"><ConnectorEditor key={open.id} group={open} meta={meta} onClose={() => setOpenId(null)} onSaved={onSaved} onReload={load} /></Drawer>}
     </div>
   );
 };
 
 // ─── Editor (one connector) ─────────────────────────────────────────────────
-const ConnectorEditor: React.FC<{ group: ConnectorGroup; meta: ConnectorsMeta; onClose: () => void; onSaved: (g: ConnectorGroup, m: ConnectorsMeta) => void }> = ({ group, meta, onClose, onSaved }) => {
+const ConnectorEditor: React.FC<{ group: ConnectorGroup; meta: ConnectorsMeta; onClose: () => void; onSaved: (g: ConnectorGroup, m: ConnectorsMeta) => void; onReload?: () => void }> = ({ group, meta, onClose, onSaved, onReload }) => {
   const [form, setForm] = useState<Record<string, string>>({});          // only fields the admin changed
   const [cleared, setCleared] = useState<Set<string>>(new Set());
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
@@ -172,7 +174,11 @@ const ConnectorEditor: React.FC<{ group: ConnectorGroup; meta: ConnectorsMeta; o
         <p className="text-sm text-slate-600">{group.description}</p>
         {group.decryptError && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">Some saved values can't be decrypted — the server's encryption key changed. Paste those values again and save.</p>}
 
-        {group.webhook && <WebhookInfo group={group} meta={meta} />}
+        {group.id === 'whatsapp' && <WhatsAppConnect key={meta.whatsappMode || 'manual'} onChanged={onReload} />}
+        {group.id === 'whatsapp' && <p className="pt-1 text-xs font-bold uppercase tracking-wide text-slate-500">{meta.whatsappMode === 'embedded' ? 'Connection details (filled in for you)' : 'Or connect with your own Meta app'}</p>}
+        {['metaAds', 'metaLeadAds', 'metaCapi'].includes(group.id) && <MetaConnect onChanged={onReload} />}
+        {['metaAds', 'metaLeadAds', 'metaCapi'].includes(group.id) && <p className="pt-1 text-xs font-bold uppercase tracking-wide text-slate-500">Or enter the details manually</p>}
+        {group.webhook && group.id !== 'whatsapp' && <WebhookInfo group={group} meta={meta} />}
         {group.leadApi && <LeadApiInfo meta={meta} />}
         {group.maps && <MapPicker byKey={byKey} valueOf={valueOf} setVal={setVal} radius={valueOf(byKey.OFFICE_RADIUS_M) || '20'} />}
 
@@ -215,7 +221,7 @@ const FieldRow: React.FC<{
 }> = ({ f, value, dirty, cleared, revealed, onChange, onReveal, onGenerate, onClear, onUndoClear }) => {
   const tags = (
     <span className="ml-2 inline-flex flex-wrap items-center gap-1 align-middle normal-case tracking-normal">
-      {f.isSet && !dirty && !cleared && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">{f.source === 'crm' ? 'Saved in CRM' : 'From .env'}</span>}
+      {f.isSet && !dirty && !cleared && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">{f.source === 'crm' ? 'Saved in CRM' : f.source === 'platform' ? 'Included in your plan' : 'From .env'}</span>}
       {f.restart && <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${f.restartPending ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>{f.restartPending ? 'Restart pending' : 'Needs restart'}</span>}
       {dirty && <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700">Edited</span>}
     </span>
@@ -275,7 +281,7 @@ const WebhookInfo: React.FC<{ group: ConnectorGroup; meta: ConnectorsMeta }> = (
   <div className="space-y-2 rounded-xl border border-brand-100 bg-brand-50/60 p-4">
     <p className="text-xs font-bold uppercase tracking-wide text-brand-700">Webhook — paste this in Meta for Developers</p>
     <CopyRow label="Callback URL" value={meta.webhookUrl} />
-    {!/^https:/.test(meta.webhookUrl) && <p className="text-xs text-amber-700">This is not a public https address yet. Set the <b>Public backend URL</b> in “Domain & server” first — Meta only accepts https.</p>}
+    {!/^https:/.test(meta.webhookUrl) && <p className="text-xs text-amber-700">This is not a public https address yet — the platform admin sets it (Meta only accepts https).</p>}
     <p className="text-xs text-slate-600">{group.id === 'metaLeadAds'
       ? <>Meta App → Webhooks → <b>Page</b> → subscribe to <b>leadgen</b>. Use the verify token from the WhatsApp connector.</>
       : <>Meta App → Webhooks → <b>WhatsApp Business Account</b> → subscribe to <b>messages</b> and <b>message_template_status_update</b>. Use the verify token below.</>}</p>

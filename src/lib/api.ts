@@ -33,6 +33,9 @@ async function request<R = any>(method: Method, path: string, body?: any): Promi
   }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && getToken() && !path.startsWith('/login')) window.dispatchEvent(new Event('crm:unauthorized'));
+  // SaaS workspace state changes (suspended by the platform / trial ended) are handled app-wide
+  if (res.status === 403 && data?.workspaceSuspended && getToken()) window.dispatchEvent(new CustomEvent('crm:suspended', { detail: data.message }));
+  if (res.status === 402 && data?.billingRequired && getToken()) window.dispatchEvent(new CustomEvent('crm:billing', { detail: data.message }));
   if (!res.ok || data?.success === false) throw new ApiError(data?.message || `Request failed (${res.status})`, res.status, data);
   return data as R;
 }
@@ -52,10 +55,22 @@ export const api = {
   del: <R = any>(path: string) => request<R>('DELETE', path),
   qs,
 
-  login: (username: string, password: string) =>
-    fetch(`${BASE_URL}/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) })
+  login: (username: string, password: string, workspace?: string) =>
+    fetch(`${BASE_URL}/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password, ...(workspace ? { workspace } : {}) }) })
       .then((r) => r.json()).catch(() => ({ success: false, message: 'Cannot reach the server. Check VITE_API_URL.' })) as Promise<any>,
-  me: () => request<{ user: T.User; settings: T.Settings }>('GET', '/me'),
+  me: () => request<{ user: T.User; settings: T.Settings; impersonatedBy?: string | null }>('GET', '/me'),
+
+  // SaaS: public sign-up / password reset (no login), and the signed-in user's account
+  saasConfig: () => request<T.SaasConfig>('GET', '/saas/config'),
+  checkSlug: (slug: string) => request<{ available: boolean; message?: string }>('POST', '/saas/check-slug', { slug }),
+  signup: (b: { companyName: string; name: string; email: string; password: string; phone?: string; plan?: string; slug?: string; website?: string }) =>
+    fetch(`${BASE_URL}/saas/signup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
+      .then((r) => r.json()).catch(() => ({ success: false, message: 'Cannot reach the server. Check your connection.' })) as Promise<any>,
+  forgotPassword: (email: string) => request<{ message: string }>('POST', '/saas/forgot-password', { email }),
+  resetPassword: (token: string, password: string) => request<{ message: string; workspace: { slug: string; name: string } }>('POST', '/saas/reset-password', { token, password }),
+  verifyEmail: (token: string) => request<{ message: string }>('POST', '/saas/verify-email', { token }),
+  resendVerification: () => request<{ sent?: boolean; message?: string; alreadyVerified?: boolean }>('POST', '/account/resend-verification', {}),
+  accountWorkspace: () => request<{ workspace: T.WorkspaceInfo; usage: { users: number; leads: number }; plans: T.SaasPlan[]; supportEmail: string; platformName: string; emailVerified: boolean; ownerEmail?: string }>('GET', '/account/workspace'),
 
   // settings
   settings: () => request<{ settings: T.Settings }>('GET', '/settings'),
@@ -67,7 +82,19 @@ export const api = {
   setupStatus: () => request<T.SetupStatus>('GET', '/setup/status'),
   setupTestDb: (uri: string, code: string) => request<T.ConnectorTestResult>('POST', '/setup/database/test', { uri, code }),
   setupDb: (uri: string, code: string) => request<T.SetupDbResult>('POST', '/setup/database', { uri, code }),
-  setupAdmin: (b: T.SetupAdminInput) => request<{ accessToken: string; user: T.User; settings: T.Settings }>('POST', '/setup/admin', b),
+  setupAdmin: (b: T.SetupAdminInput) => request<T.SetupOwnerResult>('POST', '/setup/admin', b),
+
+  // WhatsApp: one-click connection (Meta Embedded Signup through the platform's app)
+  whatsappConnectStatus: () => request<T.WhatsAppConnectStatus>('GET', '/whatsapp-connect/status'),
+  whatsappConnectEmbedded: (b: { code: string; wabaId: string; phoneNumberId: string }) => request<T.WhatsAppConnectStatus>('POST', '/whatsapp-connect/embedded', b),
+  whatsappDisconnect: () => request<T.WhatsAppConnectStatus>('POST', '/whatsapp-connect/disconnect', {}),
+
+  // Meta Ads / Lead Ads / Pixel: one-click connection (Facebook Login through the platform's app)
+  metaConnectStatus: () => request<T.MetaConnectStatus>('GET', '/meta-connect/status'),
+  metaConnectSession: (code: string) => request<T.MetaConnectSession>('POST', '/meta-connect/session', { code }),
+  metaConnectDatasets: (session: string, adAccountId: string) => request<{ datasets: { id: string; name: string }[]; error: string }>('GET', `/meta-connect/datasets?session=${encodeURIComponent(session)}&adAccountId=${encodeURIComponent(adAccountId)}`),
+  metaConnectFinish: (b: { session: string; adAccountId?: string; pageId?: string; leadAds?: boolean; useInstagram?: boolean; datasetId?: string; whatsappNumber?: string }) => request<T.MetaConnectStatus>('POST', '/meta-connect/finish', b),
+  metaDisconnect: (part: 'ads' | 'leadAds' | 'capi' | 'all') => request<T.MetaConnectStatus>('POST', '/meta-connect/disconnect', { part }),
 
   // connectors (admin): paste API keys / DB URL / office location here instead of editing .env
   connectors: () => request<{ groups: T.ConnectorGroup[]; meta: T.ConnectorsMeta }>('GET', '/connectors'),

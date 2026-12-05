@@ -5,7 +5,8 @@ import { AppProvider, useApp } from './context/AppContext';
 import { Icons } from './components/Icons';
 import { Loading, Overlays, Avatar } from './components/ui';
 import { Login } from './views/Login';
-import type { Role, Settings, SetupStatus, User } from './types';
+import { WorkspaceBanners, TrialEnded } from './views/PlanView';
+import type { Role, Settings, SetupStatus, User, WorkspaceFeature } from './types';
 
 // Every screen is code-split so the first load stays small.
 const L = <T extends Record<string, any>>(load: () => Promise<T>, name: keyof T | 'default' = 'default') =>
@@ -29,31 +30,71 @@ const MetaAdsView = L(() => import('./views/MetaAdsView'));
 const SettingsView = L(() => import('./views/SettingsView'), 'SettingsView');
 const ConnectorsView = L(() => import('./views/ConnectorsView'), 'ConnectorsView');
 const SetupWizard = L(() => import('./views/SetupWizard'));
+const PlanView = L(() => import('./views/PlanView'), 'PlanView');
+// SaaS: public sign-up / password pages and the platform admin panel (#/admin)
+const Signup = L(() => import('./views/auth/Signup'), 'Signup');
+const ForgotPassword = L(() => import('./views/auth/PasswordPages'), 'ForgotPassword');
+const ResetPassword = L(() => import('./views/auth/PasswordPages'), 'ResetPassword');
+const VerifyEmail = L(() => import('./views/auth/PasswordPages'), 'VerifyEmail');
+const AdminApp = L(() => import('./admin/AdminApp'));
 
-type NavItem = { id: string; label: string; icon: keyof typeof Icons; roles: Role[] };
+type NavItem = { id: string; label: string; icon: keyof typeof Icons; roles: Role[]; feature?: WorkspaceFeature };
 
 export interface Navigate { (view: string, params?: any): void }
 export const NavContext = React.createContext<{ go: Navigate; params: any }>({ go: () => {}, params: null });
 
 const parseHash = () => (window.location.hash.replace(/^#\/?/, '').split('?')[0] || '');
+const Fallback = () => <div className="flex h-full items-center justify-center"><Loading label="Starting…" /></div>;
+// Screens reachable without a CRM session
+const PUBLIC_ROUTES = new Set(['signup', 'forgot-password', 'reset-password', 'verify-email']);
 
 const App: React.FC = () => {
+  const [route, setRouteTop] = useState(parseHash());
+  useEffect(() => { const h = () => setRouteTop(parseHash()); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
+  // The platform admin panel is a separate app with its own sign-in.
+  if (route === 'admin' || route.startsWith('admin/')) return <Suspense fallback={<Fallback />}><AdminApp /><Overlays /></Suspense>;
+  return <CrmApp route={route} />;
+};
+
+const CrmApp: React.FC<{ route: string }> = ({ route }) => {
   const [booting, setBooting] = useState(!!localStorage.getItem('crm_token'));
   const [user, setUser] = useState<User | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [impersonatedBy, setImpersonatedBy] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');      // shown on the sign-in screen after a forced sign-out
+  const [expired, setExpired] = useState(false); // the workspace's trial has ended
   // First-run wizard: null = still asking the server, 'ready' = normal sign-in, object = setup still to do.
   const [setup, setSetup] = useState<SetupStatus | 'ready' | null>(null);
 
   const logout = useCallback(() => {
     localStorage.removeItem('crm_token');
-    setUser(null); setSettings(null); setBooting(false);
+    setUser(null); setSettings(null); setBooting(false); setExpired(false); setImpersonatedBy(null);
     window.location.hash = '';
+  }, []);
+
+  const signedIn = useCallback((token: string, u: User, s: Settings) => {
+    localStorage.setItem('crm_token', token);
+    setNotice(''); setUser(u); setSettings(s); applyBrand(s.brand.primaryColor);
+    setExpired(s.workspace?.access?.status === 'expired');
+    if (PUBLIC_ROUTES.has(parseHash()) && parseHash() !== 'verify-email') window.location.hash = '/dashboard';
   }, []);
 
   useEffect(() => {
     if (!localStorage.getItem('crm_token')) return;
-    api.me().then((r) => { setUser(r.user); setSettings(r.settings); applyBrand(r.settings.brand.primaryColor); }).catch(() => localStorage.removeItem('crm_token')).finally(() => setBooting(false));
+    api.me().then((r) => {
+      setUser(r.user); setSettings(r.settings); setImpersonatedBy(r.impersonatedBy || null); applyBrand(r.settings.brand.primaryColor);
+      setExpired(r.settings.workspace?.access?.status === 'expired');
+    }).catch(() => localStorage.removeItem('crm_token')).finally(() => setBooting(false));
   }, []);
+
+  // Workspace-level events from any API call: suspended by the platform → signed out; trial ended → locked screen.
+  useEffect(() => {
+    const onSuspended = (e: any) => { logout(); setNotice(e.detail || 'This workspace has been suspended.'); };
+    const onBilling = () => setExpired(true);
+    window.addEventListener('crm:suspended', onSuspended);
+    window.addEventListener('crm:billing', onBilling);
+    return () => { window.removeEventListener('crm:suspended', onSuspended); window.removeEventListener('crm:billing', onBilling); };
+  }, [logout]);
 
   useEffect(() => {
     if (booting || user || setup !== null) return;
@@ -66,38 +107,45 @@ const App: React.FC = () => {
     return () => window.removeEventListener('crm:unauthorized', h);
   }, [logout]);
 
-  if (booting) return <div className="flex h-full items-center justify-center"><Loading label="Starting…" /></div>;
+  if (booting) return <Fallback />;
+  if (route === 'verify-email') return <Suspense fallback={<Fallback />}><VerifyEmail signedIn={!!user} /><Overlays /></Suspense>;
   if (!user || !settings) {
-    if (setup === null) return <div className="flex h-full items-center justify-center"><Loading label="Starting…" /></div>;
+    if (setup === null) return <Fallback />;
     if (setup !== 'ready') {
       return (
         <>
           <Suspense fallback={<div className="flex h-full items-center justify-center"><Loading label="Starting…" /></div>}>
-            <SetupWizard status={setup}
-              onReady={() => setSetup('ready')}
-              onDone={(a, goTo) => { localStorage.setItem('crm_token', a.token); if (goTo) window.location.hash = goTo; setUser(a.user); setSettings(a.settings); applyBrand(a.settings.brand.primaryColor); document.title = a.settings.brand.name; setSetup('ready'); }} />
+            <SetupWizard status={setup} onReady={() => setSetup('ready')} />
           </Suspense>
           <Overlays />
         </>
       );
     }
-    return (<><Login onLogin={(token, u, s) => { localStorage.setItem('crm_token', token); setUser(u); setSettings(s); applyBrand(s.brand.primaryColor); }} /><Overlays /></>);
+    const page = route === 'signup' ? <Signup onLogin={signedIn} />
+      : route === 'forgot-password' ? <ForgotPassword />
+      : route === 'reset-password' ? <ResetPassword />
+      : <Login onLogin={signedIn} notice={notice} />;
+    return (<><Suspense fallback={<Fallback />}>{page}</Suspense><Overlays /></>);
   }
+  if (expired) return (<><TrialEnded workspaceName={settings.workspace?.name || settings.brand.name} isAdmin={user.role === 'admin'} onLogout={logout} /><Overlays /></>);
   return (
     <AppProvider user={user} settings={settings} onLogout={logout}>
-      <Shell user={user} onLogout={logout} />
+      <Shell user={user} onLogout={logout} impersonatedBy={impersonatedBy} />
       <Overlays />
     </AppProvider>
   );
 };
 
-const Shell: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLogout }) => {
+const Shell: React.FC<{ user: User; onLogout: () => void; impersonatedBy?: string | null }> = ({ user, onLogout, impersonatedBy }) => {
   // settings are read through context so edits in Settings re-render the nav immediately
   const { settings } = useApp();
   const [route, setRoute] = useState<{ view: string; params: any }>({ view: parseHash(), params: null });
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [appsOpen, setAppsOpen] = useState(true);
+  // SaaS plan: modules outside the workspace's plan are hidden (the API refuses them too)
+  const features = settings.workspace?.features;
+  const featureOn = useCallback((n: NavItem) => !n.feature || !features || features[n.feature] !== false, [features]);
 
   const nav: NavItem[] = useMemo(() => [
     { id: 'dashboard', label: 'Dashboard', icon: 'LayoutGrid', roles: ['admin', 'user'] },
@@ -109,19 +157,19 @@ const Shell: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLogout 
     { id: 'statistics', label: 'Statistics', icon: 'BarChart3', roles: ['admin', 'user'] },
     { id: 'ai-mentor', label: 'AI Mentor', icon: 'Bot', roles: ['admin', 'user'] },
     { id: 'sales-training', label: 'Sales Training', icon: 'Presentation', roles: ['admin', 'user'] },
-    { id: 'employees', label: 'Employees', icon: 'UserCheck', roles: ['admin', 'hr'] },
+    { id: 'employees', label: 'Employees', icon: 'UserCheck', roles: ['admin', 'hr'], feature: 'attendance' },
     { id: 'hr-management', label: 'HR Management', icon: 'UserCog', roles: ['admin'] },
-    { id: 'hr-portal', label: 'HR Portal', icon: 'Briefcase', roles: ['admin', 'hr'] },
+    { id: 'hr-portal', label: 'HR Portal', icon: 'Briefcase', roles: ['admin', 'hr'], feature: 'hr' },
     { id: 'review-meeting', label: 'Review Meeting', icon: 'CalendarCheck', roles: ['admin', 'user'] },
     { id: 'team-chat', label: 'Team Chat', icon: 'MessageSquare', roles: ['admin', 'user', 'hr'] },
-  ].filter((n) => n.roles.includes(user.role)) as NavItem[], [settings.labels, user.role]);
+  ].filter((n) => n.roles.includes(user.role) && featureOn(n as NavItem)) as NavItem[], [settings.labels, user.role, featureOn]);
 
   const apps: NavItem[] = useMemo(() => [
-    { id: 'whatsapp', label: 'WhatsApp Manager', icon: 'WhatsApp', roles: ['admin', 'user'] },
-    { id: 'meta-ads', label: 'Meta Ads Manager', icon: 'Meta', roles: ['admin'] },
-  ].filter((n) => n.roles.includes(user.role)) as NavItem[], [user.role]);
+    { id: 'whatsapp', label: 'WhatsApp Manager', icon: 'WhatsApp', roles: ['admin', 'user'], feature: 'whatsapp' },
+    { id: 'meta-ads', label: 'Meta Ads Manager', icon: 'Meta', roles: ['admin'], feature: 'metaAds' },
+  ].filter((n) => n.roles.includes(user.role) && featureOn(n as NavItem)) as NavItem[], [user.role, featureOn]);
 
-  const allowed = useMemo(() => new Set([...nav, ...apps, ...(user.role === 'admin' ? [{ id: 'settings' }, { id: 'connectors' }] : [])].map((n) => n.id)), [nav, apps, user.role]);
+  const allowed = useMemo(() => new Set([...nav, ...apps, ...(user.role === 'admin' ? [{ id: 'settings' }, { id: 'connectors' }, { id: 'plan' }] : [])].map((n) => n.id)), [nav, apps, user.role]);
   const home = nav[0]?.id || 'team-chat';
   const view = allowed.has(route.view) ? route.view : home;
 
@@ -162,7 +210,7 @@ const Shell: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLogout 
             {(appsOpen || collapsed) && apps.map((n) => <Item key={n.id} item={n} indent />)}
           </div>
         )}
-        {user.role === 'admin' && <div className="space-y-0.5 pt-2"><Item item={{ id: 'connectors', label: 'Connectors', icon: 'Cloud', roles: ['admin'] }} /><Item item={{ id: 'settings', label: 'Settings', icon: 'Settings', roles: ['admin'] }} /></div>}
+        {user.role === 'admin' && <div className="space-y-0.5 pt-2"><Item item={{ id: 'connectors', label: 'Connectors', icon: 'Cloud', roles: ['admin'] }} /><Item item={{ id: 'settings', label: 'Settings', icon: 'Settings', roles: ['admin'] }} />{settings.workspace && <Item item={{ id: 'plan', label: 'Plan & usage', icon: 'Crown', roles: ['admin'] }} />}</div>}
       </nav>
       <div className="border-t border-slate-100 p-3">
         <div className={`flex items-center gap-2.5 ${collapsed ? 'justify-center' : ''}`}>
@@ -194,6 +242,7 @@ const Shell: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLogout 
       case 'meta-ads': return <MetaAdsView />;
       case 'settings': return <SettingsView />;
       case 'connectors': return <ConnectorsView />;
+      case 'plan': return <PlanView />;
       default: return null;
     }
   })();
@@ -204,6 +253,7 @@ const Shell: React.FC<{ user: User; onLogout: () => void }> = ({ user, onLogout 
         <div className="hidden lg:block">{sidebar}</div>
         {mobileOpen && <div className="fixed inset-0 z-50 flex lg:hidden"><div className="h-full">{sidebar}</div><div className="flex-1 bg-slate-900/40" onClick={() => setMobileOpen(false)} /></div>}
         <main className="flex min-w-0 flex-1 flex-col">
+          <WorkspaceBanners workspace={settings.workspace} isAdmin={user.role === 'admin'} impersonatedBy={impersonatedBy} onOpenPlan={() => go('plan')} />
           <header className="flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:hidden">
             <button onClick={() => setMobileOpen(true)} className="rounded p-1.5 text-slate-600 hover:bg-slate-100"><Icons.Menu className="h-5 w-5" /></button>
             <span className="text-sm font-bold">{settings.brand.name}</span>

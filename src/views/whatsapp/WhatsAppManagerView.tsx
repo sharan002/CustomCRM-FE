@@ -8,6 +8,7 @@ import WhatsAppBillingView from './WhatsAppBillingView';
 import BulkMsgView from '../BulkMsgView';
 import { User, WaTemplate } from '../../types';
 import { Icons } from '../../components/Icons';
+import { WhatsAppConnect } from '../../components/WhatsAppConnect';
 
 export type WhatsAppManagerTab = 'templates' | 'builder' | 'bulk' | 'phone_numbers' | 'profile' | 'billing';
 
@@ -75,6 +76,9 @@ export const WhatsAppManagerView: React.FC<WhatsAppManagerViewProps> = ({ curren
           </div>
         </div>
       </div>
+
+      {/* Connection status / one-click connect (admins) */}
+      {isAdmin && <WhatsAppConnect compact onManual={() => { window.location.hash = '/connectors'; }} />}
 
       {/* Main View: Either Template Details View or Tab Shell */}
       {selectedDetailTemplateId ? (

@@ -27,7 +27,26 @@ export interface CustomField {
 
 export interface ScheduleConfig { enabled: boolean; time: string; days: number[]; maxTurns?: number; topics?: string[]; questionCount?: number }
 
+// ─── SaaS workspace (tenant) ─────────────────────────────────────────────────
+export type WorkspaceFeature = 'ai' | 'whatsapp' | 'metaAds' | 'hr' | 'attendance';
+export interface WorkspaceInfo {
+  id: string; slug: string; name: string; legacy: boolean;
+  plan: { key: string; name: string; price: number; currency: string } | null;
+  features: Record<WorkspaceFeature, boolean>;
+  limits: { maxUsers: number; maxLeads: number };
+  access: { status: 'active' | 'trial' | 'expired'; trialEndsAt: string | null; paidUntil: string | null; daysLeft: number | null };
+}
+export interface SaasPlan {
+  key: string; name: string; description: string; price: number; currency: string; interval: 'month' | 'year';
+  maxUsers: number; maxLeads: number; features: Record<WorkspaceFeature, boolean>;
+}
+export interface SaasConfig {
+  platformName: string; supportEmail: string; signupEnabled: boolean; requireEmailVerification: boolean;
+  trialDays: number; defaultPlan: string; plans: SaasPlan[];
+}
+
 export interface Settings {
+  workspace?: WorkspaceInfo | null;
   brand: { name: string; tagline: string; industry: string; logoUrl: string; primaryColor: string; currency: string; currencySymbol: string };
   labels: { lead: string; leads: string; product: string; purchased: string; rep: string };
   stages: Stage[];
@@ -282,7 +301,7 @@ export interface ConnectorField {
   key: string; label: string; type: 'text' | 'secret' | 'url' | 'number' | 'boolean' | 'select' | 'weekdays';
   secret: boolean; required: boolean; advanced: boolean; restart: boolean; restartPending: boolean;
   generate: '' | 'token' | 'hex'; help: string; placeholder: string;
-  isSet: boolean; source: 'crm' | 'env' | 'none';
+  isSet: boolean; source: 'crm' | 'env' | 'none' | 'platform';
   /** Current value for non-secret fields. Always '' for secrets — they are never sent to the browser. */
   value: string;
   /** Masked preview of a saved secret, e.g. ••••••••a1b2 */
@@ -298,6 +317,16 @@ export interface ConnectorsMeta {
   envFile: { enabled: boolean; path: string; exists: boolean };
   encryption: 'CONNECTORS_ENC_KEY' | 'JWT_SECRET';
   publicUrl: string; webhookUrl: string; leadApiUrl: string; restartPending: string[];
+  workspace?: string | null; // SaaS workspace slug
+  workspaceWebhookUrl?: string; // {platform}/t/<workspace>/webhooks/meta (alternative to the shared webhookUrl)
+  whatsappMode?: string;        // "embedded" when WhatsApp was connected in one click
+}
+export interface WhatsAppConnectStatus {
+  connected: boolean; mode: '' | 'embedded' | 'manual'; phoneNumberId: string; wabaId: string; problem: string;
+  phone: { display_phone_number?: string; verified_name?: string; quality_rating?: string; code_verification_status?: string } | null;
+  embedded: { available: boolean; appId: string; configId: string; graphVersion: string };
+  webhook: { url: string; workspaceUrl: string; verifyToken: string };
+  needsAppSecret: boolean; warnings?: string[];
 }
 export interface ConnectorSaveResult {
   group: ConnectorGroup; meta: ConnectorsMeta; restartRequired: boolean;
@@ -308,4 +337,18 @@ export interface ConnectorTestResult { ok: boolean; message: string; warnings: s
 // ─── First-run setup wizard ──────────────────────────────────────────────────
 export interface SetupStatus { phase: string; ready: boolean; needsDatabase?: boolean; needsAdmin?: boolean; codeRequired?: boolean; canWriteEnv?: boolean }
 export interface SetupDbResult { phase: 'needs-admin' | 'ready'; existingWorkspace: boolean; generated: string[]; warnings: string[] }
+export interface MetaConnectStatus {
+  available: boolean; appId: string; configId: string; scope: string; graphVersion: string; metaAdsInPlan: boolean;
+  connectedWith: { user?: string; at?: string; adAccount?: string; currency?: string; page?: string; instagram?: string } | null;
+  ads: { connected: boolean; adAccountId: string; pageId: string; whatsappNumber: string; instagramId: string };
+  leadAds: { connected: boolean; pageId: string };
+  capi: { connected: boolean; datasetId: string };
+  message?: string;
+}
+export interface MetaConnectSession {
+  session: string; user: { id: string; name: string }; warnings: string[];
+  adAccounts: { id: string; accountId: string; name: string; currency: string; status: number; business: string }[];
+  pages: { id: string; name: string; instagram: { id: string; username: string } | null }[];
+}
+export interface SetupOwnerResult { platformToken: string; admin: { email: string; name: string; role: string } }
 export interface SetupAdminInput { code: string; companyName: string; username: string; email: string; phone: string; password: string }

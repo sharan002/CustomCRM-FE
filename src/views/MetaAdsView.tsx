@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MetaConnect } from '../components/MetaConnect';
 import { apiService } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { Icons } from '../components/Icons';
@@ -853,14 +854,17 @@ const CtwaAdsView: React.FC = () => {
     catch (e: any) { setError(e.message); } finally { setLoading(false); }
   }, [range]);
 
-  useEffect(() => {
-    if (loadedConfig.current) return;
-    loadedConfig.current = true;
+  const loadConfig = useCallback(() => {
     api('GET', '/config').then(c => {
       setConfig(c);
       if (c.configured) api('GET', '/audiences').then(a => setAudiences(a.audiences || [])).catch(() => {});
     }).catch(e => setError(e.message));
   }, []);
+  useEffect(() => {
+    if (loadedConfig.current) return;
+    loadedConfig.current = true;
+    loadConfig();
+  }, [loadConfig]);
   useEffect(() => { loadCampaigns(); }, [loadCampaigns]);
 
   const toggleStatus = async (row: any) => {
@@ -900,10 +904,12 @@ const CtwaAdsView: React.FC = () => {
         </div>
       </div>
 
+      {/* Connect / change the Meta account in one click (no tokens to copy) */}
+      <MetaConnect compact={!!config?.configured} onChanged={() => { loadConfig(); loadCampaigns(); }} />
       {config && !config.configured && (
         <div className="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm p-4">
-          Meta isn't fully configured. An admin can add these in <b>Connectors → Meta Ads Manager</b>: <b>{config.missing.join(', ')}</b>
-          {' '}(token needs <i>ads_management, ads_read, pages_show_list</i>). It takes effect immediately.
+          Meta Ads isn't fully set up yet. Click <b>Continue with Facebook</b> above, or enter the details in <b>Connectors → Meta Ads Manager</b>.
+          {config.missing.includes('CTWA_WHATSAPP_NUMBER') && <> The <b>WhatsApp number your ads open</b> is still missing.</>}
         </div>
       )}
       {config?.accountError && <div className="rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm p-4">Meta account error: {config.accountError}</div>}
