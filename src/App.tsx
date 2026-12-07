@@ -31,6 +31,7 @@ const SettingsView = L(() => import('./views/SettingsView'), 'SettingsView');
 const ConnectorsView = L(() => import('./views/ConnectorsView'), 'ConnectorsView');
 const SetupWizard = L(() => import('./views/SetupWizard'));
 const PlanView = L(() => import('./views/PlanView'), 'PlanView');
+const Onboarding = L(() => import('./views/Onboarding'), 'Onboarding');
 // SaaS: public sign-up / password pages and the platform admin panel (#/admin)
 const Signup = L(() => import('./views/auth/Signup'), 'Signup');
 const ForgotPassword = L(() => import('./views/auth/PasswordPages'), 'ForgotPassword');
@@ -138,7 +139,7 @@ const CrmApp: React.FC<{ route: string }> = ({ route }) => {
 
 const Shell: React.FC<{ user: User; onLogout: () => void; impersonatedBy?: string | null }> = ({ user, onLogout, impersonatedBy }) => {
   // settings are read through context so edits in Settings re-render the nav immediately
-  const { settings } = useApp();
+  const { settings, refreshSettings } = useApp();
   const [route, setRoute] = useState<{ view: string; params: any }>({ view: parseHash(), params: null });
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -246,6 +247,11 @@ const Shell: React.FC<{ user: User; onLogout: () => void; impersonatedBy?: strin
       default: return null;
     }
   })();
+
+  // New workspace: the admin answers the setup questions first (industry → tailored pipeline, fields and wording).
+  if (user.role === 'admin' && settings.onboarding?.completed === false) {
+    return <Suspense fallback={<Fallback />}><div className="h-full overflow-y-auto"><Onboarding onDone={() => { refreshSettings().catch(() => {}); }} /></div></Suspense>;
+  }
 
   return (
     <NavContext.Provider value={{ go, params: route.params }}>

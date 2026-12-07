@@ -78,6 +78,18 @@ export const api = {
   moveStageLeads: (from: string, to: string) => request<{ moved: number }>('POST', '/settings/stages/move-leads', { from, to }),
   integrations: () => request<{ integrations: Record<string, boolean>; webhookUrl: string }>('GET', '/settings/integrations'),
 
+  // AI customization: setup questions after sign-up + the "Customize with AI" assistant (admin only)
+  onboarding: () => request<T.OnboardingQuestions>('GET', '/onboarding'),
+  onboardingPreview: (answers: T.OnboardingAnswers) => request<T.OnboardingPreview>('POST', '/onboarding/preview', { answers }),
+  onboardingApply: (proposalId: string) => request<{ settings: T.Settings }>('POST', '/onboarding/apply', { proposalId }),
+  onboardingSkip: () => request<{ settings: T.Settings }>('POST', '/onboarding/skip', {}),
+  customizeChat: (message: string, history: { role: 'user' | 'assistant'; content: string }[]) =>
+    request<{ reply: string; proposals: T.AiProposal[] }>('POST', '/ai/customize/chat', { message, history }),
+  applyProposal: (id: string, confirmRemovals = false) => request<{ settings: T.Settings; changes: T.ConfigChange[] }>('POST', `/ai/customize/proposals/${id}/apply`, { confirmRemovals }),
+  discardProposal: (id: string) => request('POST', `/ai/customize/proposals/${id}/discard`, {}),
+  customizeHistory: () => request<{ history: T.AiChangeRecord[]; aiAvailable: boolean }>('GET', '/ai/customize/history'),
+  customizeUndo: () => request<{ settings: T.Settings; undone: { id: string; changes: T.ConfigChange[] } }>('POST', '/ai/customize/undo', {}),
+
   // first-run setup wizard (no login yet)
   setupStatus: () => request<T.SetupStatus>('GET', '/setup/status'),
   setupTestDb: (uri: string, code: string) => request<T.ConnectorTestResult>('POST', '/setup/database/test', { uri, code }),

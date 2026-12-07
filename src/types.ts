@@ -61,7 +61,37 @@ export interface Settings {
   revenue: { enabled: boolean; defaultInstallments: number };
   /** Workspace timezone (IANA), set by the server's TIMEZONE setting. */
   timezone?: string;
+  /** completed=false → the admin still has to answer the setup questions (new sign-ups only). */
+  onboarding?: { completed: boolean; skipped?: boolean };
 }
+
+// ── AI customization (onboarding questions + "Customize with AI") ───────────
+export interface ConfigChange { kind: 'add' | 'remove' | 'change'; area: string; text: string }
+export interface EditableSetup {
+  industry: string;
+  labels: Settings['labels'];
+  stages: { key: string; label: string; type: StageType; color: string }[];
+  customFields: { key: string; label: string; type: FieldType; options: string[]; required: boolean; showInList: boolean; section: string; helpText: string }[];
+  sources: string[]; products: string[]; lostReasons: string[];
+}
+export interface OnboardingAnswers {
+  industry: string; industryOther: string; businessType: string; offering: string; sources: string[];
+  salesProcess: string; mustCapture: string; teamSize: string; currency: string;
+}
+export interface OnboardingQuestions {
+  industries: { key: string; label: string; description: string; sources: string[] }[];
+  businessTypes: { key: string; label: string }[];
+  teamSizes: string[];
+  currencies: string[];
+  completed: boolean;
+  aiAvailable: boolean;
+  answers: OnboardingAnswers | null;
+  company: string;
+  currency: string;
+}
+export interface OnboardingPreview { proposalId: string; source: 'ai' | 'template'; summary: string; notice: string; preview: EditableSetup }
+export interface AiProposal { id: string; explanation: string; changes: ConfigChange[]; removals: boolean; status: 'pending' | 'applied' | 'discarded'; createdAt: string }
+export interface AiChangeRecord { id: string; by: string; reason: string; changes: ConfigChange[]; createdAt: string; undoneAt: string | null; undoneBy: string }
 
 export interface Remark { _id?: string; remark: string; by?: string; timestamp: string }
 export interface Installment { _id?: string; number?: number; dueDate: string | null; amount: number; status: 'Pending' | 'Paid'; paidAt?: string | null; method?: string; reference?: string }

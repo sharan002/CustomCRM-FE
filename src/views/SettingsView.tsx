@@ -3,6 +3,7 @@ import { api, ApiError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { Badge, Card, Field, Loading, Modal, PageHeader, Tabs, TagInput, Toggle, toast } from '../components/ui';
 import { PromptEditor } from '../components/PromptEditor';
+import { AiCustomizer } from '../components/AiCustomizer';
 import { Icons } from '../components/Icons';
 import type { CustomField, FieldType, Settings, Stage, StageType, Temperature } from '../types';
 
@@ -32,12 +33,14 @@ export const SettingsView: React.FC = () => {
   };
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setD((x) => ({ ...x, [k]: v }));
 
-  const tabs = [{ id: 'general', label: 'General' }, { id: 'pipeline', label: 'Pipeline' }, { id: 'fields', label: 'Custom fields' }, { id: 'lists', label: 'Lists' }, { id: 'assignment', label: 'Assignment' }, { id: 'integrations', label: 'Integrations' }, { id: 'ai', label: 'AI' }];
+  const tabs = [{ id: 'customize', label: 'Customize with AI' }, { id: 'general', label: 'General' }, { id: 'pipeline', label: 'Pipeline' }, { id: 'fields', label: 'Custom fields' }, { id: 'lists', label: 'Lists' }, { id: 'assignment', label: 'Assignment' }, { id: 'integrations', label: 'Integrations' }, { id: 'ai', label: 'AI' }];
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
       <PageHeader title="Settings" subtitle="Everything here applies to the whole workspace immediately" />
       <Tabs tabs={tabs} active={tab} onChange={setTab} />
+
+      {tab === 'customize' && <AiCustomizer />}
 
       {tab === 'general' && (
         <div className="space-y-4">
