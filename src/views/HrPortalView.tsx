@@ -474,7 +474,7 @@ const HrPortalView: React.FC<{ currentUser?: { username?: string; role?: string 
       document.body.appendChild(a);
       a.click();
       a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      window.setTimeout(() => URL.revokeObjectURL(url), 7001);
     } catch (err: any) {
       showToast(err.message || 'Failed to download');
     }
