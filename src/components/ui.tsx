@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Icons } from './Icons';
 import { initials } from '../lib/format';
+import { addChip, moveChip, removeChip, updateChip } from '../lib/onboardingChips';
 
 // ── Toasts & confirm dialog (imperative, usable from anywhere) ────────────────
 type ToastKind = 'success' | 'error' | 'info';
@@ -203,21 +204,192 @@ export const MultiSelect: React.FC<{ options: { value: string; label: string; co
   );
 };
 
-export const TagInput: React.FC<{ value: string[]; onChange: (v: string[]) => void; placeholder?: string; suggestions?: string[] }> = ({ value, onChange, placeholder = 'Type and press Enter', suggestions = [] }) => {
+export interface TagInputProps {
+  value: string[];
+  onChange: (v: string[]) => void;
+  placeholder?: string;
+  suggestions?: string[];
+  allowEdit?: boolean;
+  allowReorder?: boolean;
+  maxLength?: number;
+  addButtonLabel?: string;
+  ariaLabelPrefix?: string;
+}
+
+export const TagInput: React.FC<TagInputProps> = ({
+  value,
+  onChange,
+  placeholder = 'Type and press Enter',
+  suggestions = [],
+  allowEdit = false,
+  allowReorder = false,
+  maxLength,
+  addButtonLabel,
+  ariaLabelPrefix,
+}) => {
   const [text, setText] = useState('');
-  const add = (t: string) => { const v = t.trim(); if (v && !value.includes(v)) onChange([...value, v]); setText(''); };
-  const listId = useRef(`tags-${Math.random().toString(36).slice(2)}`).current;
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editText, setEditText] = useState('');
+  const listId = useId();
+
+  useEffect(() => {
+    if (editingIndex !== null && editingIndex >= value.length) {
+      setEditingIndex(null);
+      setEditText('');
+    }
+  }, [value.length, editingIndex]);
+
+  const labelFor = (action: string, item: string, suffix = '') => {
+    const prefix = ariaLabelPrefix ? `${ariaLabelPrefix} ` : '';
+    return `${action} ${prefix}${item}${suffix}`.trim();
+  };
+
+  const add = (raw: string) => {
+    const next = addChip(value, raw, maxLength);
+    if (next.length !== value.length || next.some((v, i) => v !== value[i])) {
+      onChange(next);
+    }
+    setText('');
+  };
+
+  const startEdit = (idx: number, current: string) => {
+    if (!allowEdit) return;
+    if (editingIndex !== null && editingIndex !== idx) {
+      const updated = updateChip(value, editingIndex, editText, maxLength);
+      if (updated.some((v, i) => v !== value[i])) {
+        onChange(updated);
+      }
+    }
+    setEditingIndex(idx);
+    setEditText(current);
+  };
+
+  const commitEdit = () => {
+    if (editingIndex === null) return;
+    const updated = updateChip(value, editingIndex, editText, maxLength);
+    if (updated.some((v, i) => v !== value[i])) {
+      onChange(updated);
+    }
+    setEditingIndex(null);
+    setEditText('');
+  };
+
+  const cancelEdit = () => {
+    setEditingIndex(null);
+    setEditText('');
+  };
+
+  const lowerSet = new Set(value.map((v) => v.toLowerCase()));
+
   return (
     <div className="flex min-h-[2.5rem] flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 focus-within:ring-2 focus-within:ring-brand-500/40">
-      {value.map((t) => (
-        <span key={t} className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-          {t}<button type="button" onClick={() => onChange(value.filter((x) => x !== t))} className="text-slate-400 hover:text-red-500">×</button>
+      {value.map((t, idx) => (
+        <span key={`${t}-${idx}`} className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+          {editingIndex === idx ? (
+            <input
+              type="text"
+              autoFocus
+              value={editText}
+              maxLength={maxLength}
+              aria-label={labelFor('Edit', t)}
+              onChange={(e) => setEditText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitEdit();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  cancelEdit();
+                }
+              }}
+              onBlur={commitEdit}
+              className="w-28 rounded border border-brand-400 bg-white px-1 py-0 text-xs font-semibold text-slate-800 outline-none"
+            />
+          ) : (
+            <>
+              {allowReorder && (
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  aria-label={labelFor('Move', t, ' earlier')}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => { setEditingIndex(null); onChange(moveChip(value, idx, -1)); }}
+                  className="px-0.5 text-slate-400 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  ‹
+                </button>
+              )}
+              {allowEdit ? (
+                <button
+                  type="button"
+                  aria-label={labelFor('Edit', t)}
+                  title="Click to edit"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => startEdit(idx, t)}
+                  className="cursor-text text-left hover:text-brand-700"
+                >
+                  {t}
+                </button>
+              ) : (
+                <span>{t}</span>
+              )}
+              {allowReorder && (
+                <button
+                  type="button"
+                  disabled={idx === value.length - 1}
+                  aria-label={labelFor('Move', t, ' later')}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => { setEditingIndex(null); onChange(moveChip(value, idx, 1)); }}
+                  className="px-0.5 text-slate-400 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  ›
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label={labelFor('Remove', t)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { setEditingIndex(null); onChange(removeChip(value, idx)); }}
+                className="text-slate-400 hover:text-red-500"
+              >
+                ×
+              </button>
+            </>
+          )}
         </span>
       ))}
-      <input list={listId} value={text} onChange={(e) => setText(e.target.value)} placeholder={value.length ? '' : placeholder}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(text); } else if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1)); }}
-        onBlur={() => add(text)} className="min-w-[8rem] flex-1 border-0 bg-transparent p-0.5 text-sm outline-none" />
-      <datalist id={listId}>{suggestions.filter((s) => !value.includes(s)).map((s) => <option key={s} value={s} />)}</datalist>
+      <div className="flex min-w-[8rem] flex-1 items-center gap-1">
+        <input
+          list={listId}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={value.length ? '' : placeholder}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ',') {
+              e.preventDefault();
+              add(text);
+            } else if (e.key === 'Backspace' && !text && value.length) {
+              onChange(removeChip(value, value.length - 1));
+            }
+          }}
+          onBlur={() => add(text)}
+          className="min-w-0 flex-1 border-0 bg-transparent p-0.5 text-sm outline-none"
+        />
+        {addButtonLabel && (
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => add(text)}
+            disabled={!text.trim()}
+            className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-40"
+          >
+            {addButtonLabel}
+          </button>
+        )}
+      </div>
+      <datalist id={listId}>
+        {suggestions.filter((s) => !lowerSet.has(s.toLowerCase())).map((s) => <option key={s} value={s} />)}
+      </datalist>
     </div>
   );
 };

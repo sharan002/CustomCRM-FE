@@ -74,8 +74,31 @@ export interface EditableSetup {
   customFields: { key: string; label: string; type: FieldType; options: string[]; required: boolean; showInList: boolean; section: string; helpText: string }[];
   sources: string[]; products: string[]; lostReasons: string[];
 }
+export interface WebsiteSuggestions {
+  sources: string[];
+  pipelineStages: string[];
+  pipelines: string;
+  businessNeeds: string;
+  industry: string;
+  services: string;
+  products: string;
+  aboutCompany: string;
+  businessType: 'b2c' | 'b2b' | 'both' | string;
+  mustCapture: string;
+}
+export interface AnalyzeWebsiteInput {
+  url?: string;
+  companyName?: string;
+  industry?: string;
+  businessType?: string;
+  services?: string;
+  products?: string;
+  aboutCompany?: string;
+  offering?: string;
+}
 export interface OnboardingAnswers {
   industry: string; industryOther: string; businessType: string; offering: string; sources: string[];
+  pipelineStages?: string[];
   salesProcess: string; mustCapture: string; teamSize: string; currency: string;
 }
 export interface OnboardingQuestions {
@@ -88,6 +111,7 @@ export interface OnboardingQuestions {
   answers: OnboardingAnswers | null;
   company: string;
   currency: string;
+  website?: string;
 }
 export interface OnboardingPreview { proposalId: string; source: 'ai' | 'template'; summary: string; notice: string; preview: EditableSetup }
 export interface AiProposal { id: string; explanation: string; changes: ConfigChange[]; removals: boolean; status: 'pending' | 'applied' | 'discarded'; createdAt: string }

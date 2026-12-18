@@ -13,7 +13,7 @@ const limit = (n: number, what: string) => (n ? `Up to ${n.toLocaleString()} ${w
 export const Signup: React.FC<{ onLogin: (token: string, user: User, settings: Settings) => void }> = ({ onLogin }) => {
   const [cfg, setCfg] = useState<SaasConfig | null>(null);
   const [cfgError, setCfgError] = useState('');
-  const [f, setF] = useState({ companyName: '', name: '', email: '', password: '', phone: '', plan: '', website: '' });
+  const [f, setF] = useState({ companyName: '', name: '', email: '', password: '', phone: '', companyWebsite: '', plan: '', website: '' });
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -28,7 +28,7 @@ export const Signup: React.FC<{ onLogin: (token: string, user: User, settings: S
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setError('');
-    const r = await api.signup({ ...f, phone: f.phone.trim() || undefined });
+    const r = await api.signup({ ...f, phone: f.phone.trim() });
     setBusy(false);
     if (r.success && r.accessToken) { window.location.hash = '/dashboard'; onLogin(r.accessToken, r.user, r.settings); return; }
     if (r.success && r.verificationRequired) { setSent(r.message); return; }
@@ -36,7 +36,7 @@ export const Signup: React.FC<{ onLogin: (token: string, user: User, settings: S
   };
 
   if (cfgError) return <AuthLayout title="Sign up"><p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{cfgError}</p></AuthLayout>;
-  if (!cfg) return <AuthLayout title="Create your CRM"><div className="flex justify-center py-6"><Spinner /></div></AuthLayout>;
+  if (!cfg) return <AuthLayout title="Create your OwnCRM"><div className="flex justify-center py-6"><Spinner /></div></AuthLayout>;
   if (!cfg.signupEnabled) {
     return (
       <AuthLayout title="Sign-ups are closed" subtitle="New workspaces cannot be created right now.">
@@ -79,11 +79,11 @@ export const Signup: React.FC<{ onLogin: (token: string, user: User, settings: S
   );
 
   return (
-    <AuthLayout title="Create your CRM" subtitle="Sign up with your work email" wide aside={aside}>
+    <AuthLayout title="Create your Own CRM" subtitle="Sign up with your work email" wide aside={aside}>
       <form onSubmit={submit} className="space-y-3.5">
-        <div><label className="label">Company name</label><input className="input" autoFocus required maxLength={80} value={f.companyName} onChange={set('companyName')} placeholder="Acme Pvt Ltd" /></div>
-        <div><label className="label">Your name</label><input className="input" required maxLength={60} autoComplete="name" value={f.name} onChange={set('name')} /></div>
-        <div><label className="label">Work email</label><input className="input" type="email" required autoComplete="email" value={f.email} onChange={set('email')} placeholder="you@company.com" /></div>
+        <div><label className="label">Admin Name</label><input className="input" autoFocus required maxLength={60} autoComplete="name" value={f.name} onChange={set('name')} /></div>
+        <div><label className="label">Mobile No</label><input className="input" type="tel" required autoComplete="tel" value={f.phone} onChange={set('phone')} placeholder="+91 98765 43210" /></div>
+        <div><label className="label">Email</label><input className="input" type="email" required autoComplete="email" value={f.email} onChange={set('email')} placeholder="you@company.com" /></div>
         <div>
           <label className="label">Password</label>
           <div className="relative">
@@ -91,7 +91,8 @@ export const Signup: React.FC<{ onLogin: (token: string, user: User, settings: S
             <button type="button" onClick={() => setShowPw((s) => !s)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600" title={showPw ? 'Hide' : 'Show'}><Icons.Eye className="h-4 w-4" /></button>
           </div>
         </div>
-        <div><label className="label">Mobile <span className="normal-case text-slate-400">(optional)</span></label><input className="input" type="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} placeholder="+91 98765 43210" /></div>
+        <div><label className="label">Company name</label><input className="input" required maxLength={80} value={f.companyName} onChange={set('companyName')} placeholder="Acme Pvt Ltd" /></div>
+        <div><label className="label">Website</label><input className="input" type="url" required autoComplete="url" value={f.companyWebsite} onChange={set('companyWebsite')} placeholder="https://company.com" /></div>
         <div className="md:hidden">
           <label className="label">Plan</label>
           <select className="input" value={f.plan} onChange={(e) => setF((x) => ({ ...x, plan: e.target.value }))}>{cfg.plans.map((p) => <option key={p.key} value={p.key}>{p.name} — {money(p)}</option>)}</select>

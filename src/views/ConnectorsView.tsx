@@ -4,6 +4,7 @@ import { Badge, Drawer, ErrorBox, Field, Loading, PageHeader, Spinner, Toggle, c
 import { Icons } from '../components/Icons';
 import { WhatsAppConnect } from '../components/WhatsAppConnect';
 import { MetaConnect } from '../components/MetaConnect';
+import { MetaEmbeddedSignup } from '../components/MetaEmbeddedSignup';
 import type { ConnectorField, ConnectorGroup, ConnectorsMeta, ConnectorStatus, ConnectorTestResult } from '../types';
 
 const STATUS: Record<ConnectorStatus, { label: string; color: string }> = {
@@ -14,6 +15,7 @@ const STATUS: Record<ConnectorStatus, { label: string; color: string }> = {
   empty: { label: 'Not connected', color: '#94a3b8' },
 };
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const HIDDEN_CONNECTOR_IDS = new Set(['whatsapp', 'metaLeadAds', 'metaAds', 'metaCapi']);
 
 const copy = (text: string) => { navigator.clipboard?.writeText(text); toast.success('Copied'); };
 const iconOf = (name: string) => ((Icons as any)[name] || Icons.Link) as React.FC<React.SVGProps<SVGSVGElement>>;
@@ -32,7 +34,6 @@ export const ConnectorsView: React.FC = () => {
   const [meta, setMeta] = useState<ConnectorsMeta | null>(null);
   const [error, setError] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
-
   const load = useCallback(async () => {
     setError('');
     try { const r = await api.connectors(); setGroups(r.groups); setMeta(r.meta); }
@@ -40,13 +41,14 @@ export const ConnectorsView: React.FC = () => {
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  const visibleGroups = useMemo(() => (groups || []).filter((g) => !HIDDEN_CONNECTOR_IDS.has(g.id)), [groups]);
   const open = useMemo(() => groups?.find((g) => g.id === openId) || null, [groups, openId]);
   const onSaved = (g: ConnectorGroup, m: ConnectorsMeta) => { setGroups((all) => (all || []).map((x) => (x.id === g.id ? g : x))); setMeta(m); };
 
   if (error) return <div className="mx-auto max-w-5xl p-4 sm:p-6"><ErrorBox message={error} onRetry={load} /></div>;
   if (!groups || !meta) return <Loading />;
 
-  const connected = groups.filter((g) => g.status === 'connected' || g.status === 'ready').length;
+  const connected = visibleGroups.filter((g) => g.status === 'connected' || g.status === 'ready').length;
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
@@ -63,14 +65,16 @@ export const ConnectorsView: React.FC = () => {
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
         <span className="inline-flex items-center gap-1.5"><Icons.Lock className="h-3.5 w-3.5 text-emerald-600" /> Secrets are encrypted in your database and never shown again after saving.</span>
         <span className="inline-flex items-center gap-1.5"><Icons.FileText className="h-3.5 w-3.5" /> {meta.workspace ? <>Saved only in your workspace — no one else can use them.</> : meta.envFile.enabled ? <>Also written to <code className="rounded bg-slate-100 px-1">.env</code> on the server.</> : <>Writing <code className="rounded bg-slate-100 px-1">.env</code> is turned off — values live in the database only.</>}</span>
-        <span className="ml-auto font-semibold text-slate-600">{connected} of {groups.length} active</span>
+        <span className="ml-auto font-semibold text-slate-600">{connected} of {visibleGroups.length} active</span>
       </div>
       {meta.encryption === 'JWT_SECRET' && !meta.workspace && (
         <p className="-mt-3 px-1 text-xs text-slate-400">Tip: set <code>CONNECTORS_ENC_KEY</code> in the backend <code>.env</code> so saved secrets don't depend on <code>JWT_SECRET</code>. Choose it once and never change it.</p>
       )}
 
+      <MetaEmbeddedSignup onChanged={load} />
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {groups.map((g) => {
+        {visibleGroups.map((g) => {
           const Icon = iconOf(g.icon);
           const req = g.fields.filter((f) => f.required);
           const st = STATUS[g.status];

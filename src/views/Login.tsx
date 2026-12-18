@@ -54,7 +54,7 @@ export const Login: React.FC<{ onLogin: (token: string, user: User, settings: Se
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <button className="btn-primary w-full py-2.5" disabled={busy || !username || !password}>{busy ? <Spinner className="h-4 w-4 !text-white" /> : 'Sign in'}</button>
         {brand?.platform?.signupEnabled && (
-          <p className="pt-1 text-center text-sm text-slate-500">New here? <button type="button" onClick={() => go('/signup')} className="font-semibold text-brand-600 hover:underline">Create your CRM</button></p>
+          <p className="pt-1 text-center text-sm text-slate-500">New here? <button type="button" onClick={() => go('/signup')} className="font-semibold text-brand-600 hover:underline">Create your Own CRM</button></p>
         )}
       </form>
     </AuthLayout>

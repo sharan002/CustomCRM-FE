@@ -63,7 +63,7 @@ export const api = {
   // SaaS: public sign-up / password reset (no login), and the signed-in user's account
   saasConfig: () => request<T.SaasConfig>('GET', '/saas/config'),
   checkSlug: (slug: string) => request<{ available: boolean; message?: string }>('POST', '/saas/check-slug', { slug }),
-  signup: (b: { companyName: string; name: string; email: string; password: string; phone?: string; plan?: string; slug?: string; website?: string }) =>
+  signup: (b: { companyName: string; name: string; email: string; password: string; phone?: string; companyWebsite?: string; plan?: string; slug?: string; website?: string }) =>
     fetch(`${BASE_URL}/saas/signup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
       .then((r) => r.json()).catch(() => ({ success: false, message: 'Cannot reach the server. Check your connection.' })) as Promise<any>,
   forgotPassword: (email: string) => request<{ message: string }>('POST', '/saas/forgot-password', { email }),
@@ -80,6 +80,12 @@ export const api = {
 
   // AI customization: setup questions after sign-up + the "Customize with AI" assistant (admin only)
   onboarding: () => request<T.OnboardingQuestions>('GET', '/onboarding'),
+  analyzeWebsite: (input?: string | T.AnalyzeWebsiteInput) =>
+    request<{ success: boolean; suggestions: T.WebsiteSuggestions | null }>(
+      'POST',
+      '/onboarding/analyze-website',
+      typeof input === 'string' ? { url: input } : (input ?? {}),
+    ),
   onboardingPreview: (answers: T.OnboardingAnswers) => request<T.OnboardingPreview>('POST', '/onboarding/preview', { answers }),
   onboardingApply: (proposalId: string) => request<{ settings: T.Settings }>('POST', '/onboarding/apply', { proposalId }),
   onboardingSkip: () => request<{ settings: T.Settings }>('POST', '/onboarding/skip', {}),
@@ -107,6 +113,21 @@ export const api = {
   metaConnectDatasets: (session: string, adAccountId: string) => request<{ datasets: { id: string; name: string }[]; error: string }>('GET', `/meta-connect/datasets?session=${encodeURIComponent(session)}&adAccountId=${encodeURIComponent(adAccountId)}`),
   metaConnectFinish: (b: { session: string; adAccountId?: string; pageId?: string; leadAds?: boolean; useInstagram?: boolean; datasetId?: string; whatsappNumber?: string }) => request<T.MetaConnectStatus>('POST', '/meta-connect/finish', b),
   metaDisconnect: (part: 'ads' | 'leadAds' | 'capi' | 'all') => request<T.MetaConnectStatus>('POST', '/meta-connect/disconnect', { part }),
+  metaEmbeddedConfig: () => request<{ appId: string; configId: string; graphVersion: string; scope: string; whatsappConnected: boolean; adsConnected: boolean; leadAdsConnected: boolean; capiConnected: boolean }>('GET', '/meta/embedded-config'),
+  metaEmbeddedSignup: (b: { code: string; wabaId?: string; phoneNumberId?: string }) => request<{
+    connected: boolean;
+    whatsappConnected: boolean;
+    adsConnected: boolean;
+    needsAdsLogin?: boolean;
+    needsSelection?: boolean;
+    session?: string;
+    user?: { id: string; name: string };
+    adAccounts?: { id: string; accountId: string; name: string; currency: string; status: number; business: string }[];
+    pages?: { id: string; name: string; instagram: { id: string; username: string } | null }[];
+    whatsappNumber?: string;
+    warnings?: string[];
+  }>('POST', '/meta/embedded-signup', b),
+  metaEmbeddedSignupFinish: (b: { session: string; adAccountId?: string; pageId?: string; whatsappNumber?: string }) => request<{ connected: boolean; adsConnected: boolean; warnings?: string[] }>('POST', '/meta/embedded-signup/finish', b),
 
   // connectors (admin): paste API keys / DB URL / office location here instead of editing .env
   connectors: () => request<{ groups: T.ConnectorGroup[]; meta: T.ConnectorsMeta }>('GET', '/connectors'),

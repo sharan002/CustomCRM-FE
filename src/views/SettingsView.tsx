@@ -211,7 +211,12 @@ const AssignmentTab: React.FC<{ d: Settings; set: any; busy: boolean; onSave: ()
 // ─── Integrations status ────────────────────────────────────────────────────
 const IntegrationsTab: React.FC = () => {
   const [d, setD] = useState<{ integrations: Record<string, boolean>; webhookUrl: string } | null>(null);
-  useEffect(() => { api.integrations().then(setD).catch((e) => toast.error(e.message)); }, []);
+  const loadAll = () => {
+    api.integrations().then(setD).catch((e) => toast.error(e.message));
+  };
+
+  useEffect(() => { loadAll(); }, []);
+
   const rows = useMemo(() => [
     ['ai', 'AI (OpenAI-compatible)', 'OPENAI_API_KEY'], ['whatsapp', 'WhatsApp messaging', 'WHATSAPP_TOKEN, WA_PHONE_NUMBER_ID'], ['whatsappTemplates', 'WhatsApp templates & billing', 'WHATSAPP_TOKEN, WABA_ID'],
     ['metaLeadAds', 'Meta Lead Ads (instant forms)', 'META_PAGE_ACCESS_TOKEN'], ['metaAds', 'Meta Ads Manager (CTWA)', 'META_ADS_ACCESS_TOKEN, META_AD_ACCOUNT_ID'],
