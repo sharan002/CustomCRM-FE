@@ -170,18 +170,27 @@ export const api = {
   deleteView: (id: string) => request('DELETE', `/views/${id}`),
 
   // dashboard & reports
-  dashboard: () => request<any>('POST', '/dashboard', {}),
+  dashboard: (filters?: { range?: string; startDate?: string; endDate?: string; counselor?: string; tab?: string }) => request<any>('POST', '/dashboard', filters ?? {}),
   dailyReport: (date?: string) => request<any>('GET', `/reports/daily${qs({ date })}`),
+  monthlyReport: (month?: string) => request<any>('GET', `/reports/monthly${qs({ month })}`),
   dailyDrill: (rep: string, date?: string) => request<{ items: T.ActivityItem[] }>('GET', `/reports/daily/${encodeURIComponent(rep)}${qs({ date })}`),
   periodReport: (from?: string, to?: string) => request<any>('GET', `/reports/period${qs({ from, to })}`),
   targets: (month: string) => request<{ targets: any[] }>('GET', `/reports/targets${qs({ month })}`),
   saveTarget: (body: any) => request('PUT', '/reports/targets', body),
   aiCommentary: (from: string, to: string) => request<{ commentary: string }>('POST', '/reports/ai-commentary', { from, to }),
+  aiPeriodReport: (mode: 'weekly' | 'monthly', from?: string, to?: string, generateAi = false) =>
+    request<any>('POST', '/reports/ai-period', { mode, from, to, generateAi }),
   askStatistics: (question: string, from?: string, to?: string) => request<{ answer: string }>('POST', '/statistics/ask', { question, from, to }),
+
+  // AI Strategist
+  strategistOverview: (from?: string, to?: string) => request<any>('GET', `/strategist/overview${qs({ from, to })}`),
+  strategistCrmData: (from?: string, to?: string) => request<any>('GET', `/strategist/crm-data${qs({ from, to })}`),
+  strategistAsk: (question: string, businessProfile?: any) => request<{ answer: string }>('POST', '/strategist/ask', { question, businessProfile }),
+  strategistGenerate: (businessProfile?: any, goals?: string[]) => request<any>('POST', '/strategist/strategy/generate', { businessProfile, goals }),
 
   // revenue
   revenueQuery: (body: any) => request<any>('POST', '/revenue/query', body),
-  revenueSummary: (year?: number) => request<any>('GET', `/revenue/summary${qs({ year })}`),
+  revenueSummary: (year?: number, month?: number) => request<any>('GET', `/revenue/summary${qs({ year, month: month || undefined })}`),
   saveDeal: (id: string, body: any) => request<{ lead: T.Lead }>('PUT', `/leads/${id}/deal`, body),
   payInstallment: (id: string, iid: string, body: any = {}) => request<{ lead: T.Lead }>('POST', `/leads/${id}/deal/installments/${iid}/pay`, body),
   unpayInstallment: (id: string, iid: string) => request<{ lead: T.Lead }>('POST', `/leads/${id}/deal/installments/${iid}/unpay`, {}),
@@ -218,6 +227,16 @@ export const api = {
   mentorInsights: (category?: string, refresh?: boolean) => request<{ insights: { title: string; link: string; source: string; pubDate: string }[]; updatedAt?: string }>('GET', `/ai/mentor/insights${qs({ category, refresh: refresh ? 1 : undefined })}`),
   mentorPlan: (item: any) => request<{ plan: string }>('POST', '/ai/mentor/plan', item),
   mentorAsk: (question: string, history: T.AiMessage[]) => request<{ answer: string }>('POST', '/ai/mentor/ask', { question, history }),
+
+  // Masterbot AI floating assistant
+  masterChat: (body: { sessionId?: string; message: string; origin?: 'chat' | 'statistics' }) =>
+    request<{ sessionId: string; answer: string; sources?: any[]; charts?: any[]; isReport?: boolean; reportTitle?: string; reportMeta?: any }>('POST', '/ai/chat', body),
+  masterSuggestedQuestions: () =>
+    request<{ questions: string[]; statisticsQuestions: string[]; reportQuestions: string[] }>('GET', '/ai/suggested-questions'),
+  masterChatSessions: () => request<{ sessions: any[] }>('GET', '/ai/sessions'),
+  masterChatSession: (id: string) => request<{ session: any }>('GET', `/ai/sessions/${id}`),
+  deleteMasterChatSession: (id: string) => request('DELETE', `/ai/sessions/${id}`),
+  clearMasterChatSessions: () => request('DELETE', '/ai/sessions'),
 
   // WhatsApp bulk
   bulkWaContacts: (b: any) => request<{ jobId: string; total: number; skippedExisting: number; invalid: number }>('POST', '/whatsapp/bulk/contacts', b),

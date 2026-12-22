@@ -54,7 +54,6 @@ export const LeadFormModal: React.FC<{ onClose: () => void; onCreated: (lead: Le
           <datalist id="crm-products">{settings.products.map((p) => <option key={p} value={p} />)}</datalist>
         </Field>
         <Field label="Stage"><select className="input" value={f.pipeline} onChange={(e) => set('pipeline', e.target.value)}>{settings.stages.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></Field>
-        <Field label="Temperature"><select className="input" value={f.temperature} onChange={(e) => set('temperature', e.target.value)}><option value="">—</option>{settings.temperatures.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select></Field>
         {isAdmin && (
           <Field label={`Assign to ${settings.labels.rep}`} hint={settings.assignment.autoAssign ? 'Leave blank to auto-assign (round-robin).' : 'Leave blank to keep unassigned.'}>
             <select className="input" value={f.assignedTo} onChange={(e) => set('assignedTo', e.target.value)}><option value="">Auto</option>{reps.map((r) => <option key={r}>{r}</option>)}</select>

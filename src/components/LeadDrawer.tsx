@@ -106,7 +106,7 @@ const DetailsTab: React.FC<{ lead: Lead; onSaved: (l: Lead) => void; onDeleted: 
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Name"><input className="input" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
-        <Field label="Phone"><input className="input" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+        <Field label="Phone"><input className="input" value={f.phone} disabled={!isAdmin && settings.developerConfig?.permissions?.allowEditPhone === false} onChange={(e) => set('phone', e.target.value)} /></Field>
         <Field label="Email"><input className="input" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
         <Field label="Company"><input className="input" value={f.company} onChange={(e) => set('company', e.target.value)} /></Field>
         <Field label="Designation"><input className="input" value={f.designation} onChange={(e) => set('designation', e.target.value)} /></Field>
@@ -118,7 +118,16 @@ const DetailsTab: React.FC<{ lead: Lead; onSaved: (l: Lead) => void; onDeleted: 
         {targetStage?.type === 'lost' && (
           <Field label="Lost reason"><select className="input" value={lostReason} onChange={(e) => setLostReason(e.target.value)}><option value="">—</option>{settings.lostReasons.map((r) => <option key={r}>{r}</option>)}</select></Field>
         )}
-        <Field label="Temperature"><select className="input" value={f.temperature} onChange={(e) => set('temperature', e.target.value)}><option value="">—</option>{settings.temperatures.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select></Field>
+        <Field label="Temperature (AI)" hint="Automatically classified by AI from remarks">
+          <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-slate-600">
+            {(() => {
+              const temp = settings.temperatures.find((t) => t.key === lead.temperature);
+              return temp
+                ? <Badge color={temp.color}>{temp.label}</Badge>
+                : <span className="text-slate-400">Pending AI analysis (add a remark)</span>;
+            })()}
+          </div>
+        </Field>
         {isAdmin && <Field label={settings.labels.rep}><select className="input" value={f.assignedTo} onChange={(e) => set('assignedTo', e.target.value)}><option value="">Unassigned</option>{reps.map((r) => <option key={r}>{r}</option>)}</select></Field>}
         <Field label="Next follow-up"><input type="datetime-local" className="input" value={f.reminder} onChange={(e) => set('reminder', e.target.value)} /></Field>
         <Field label="Follow-up note"><input className="input" value={f.reminderNote} onChange={(e) => set('reminderNote', e.target.value)} /></Field>

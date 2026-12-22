@@ -25,3 +25,102 @@ body { @apply bg-slate-50 text-slate-800 antialiased; font-family: 'Inter', ui-s
   .label { @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500; }
   .card { @apply rounded-xl border border-slate-200 bg-white shadow-sm; }
 }
+
+/* ── Global Dark Mode Theme ───────────────────────────────────────────────── */
+html.dark body {
+  background-color: #0b1322;
+  color: #e2e8f0;
+}
+html.dark * {
+  scrollbar-color: #334155 transparent;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+html.dark aside,
+html.dark header {
+  background-color: #111a2c !important;
+  border-color: #1e293b !important;
+}
+html.dark .bg-white,
+html.dark .bg-white\/60,
+html.dark .bg-white\/90 {
+  background-color: #162135 !important;
+}
+html.dark .bg-\[\#f8fafc\],
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/40,
+html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/80 {
+  background-color: #111a2c !important;
+}
+html.dark .bg-slate-100 {
+  background-color: #1e293b !important;
+}
+html.dark .border-slate-200,
+html.dark .border-slate-200\/70,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-100 {
+  border-color: #233147 !important;
+}
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #233147 !important;
+}
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+html.dark .btn-secondary,
+html.dark .input,
+html.dark select,
+html.dark textarea,
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="color"]) {
+  background-color: #1a263b !important;
+  border-color: #2a3a54 !important;
+  color: #f1f5f9 !important;
+}
+html.dark .btn-secondary:hover,
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/60:hover,
+html.dark .hover\:bg-slate-50\/80:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-100\/80:hover {
+  background-color: #1f2e47 !important;
+}
+html.dark .btn-ghost {
+  color: #cbd5e1 !important;
+}
+html.dark .btn-ghost:hover {
+  background-color: #1e293b !important;
+}
+html.dark thead,
+html.dark th {
+  background-color: #1a263b !important;
+  color: #cbd5e1 !important;
+}
+html.dark tbody tr:hover {
+  background-color: #1b283e !important;
+}
+html.dark .bg-brand-50,
+html.dark .bg-brand-50\/50 {
+  background-color: rgba(37, 99, 235, 0.18) !important;
+}
+html.dark .text-brand-700,
+html.dark .text-brand-600 {
+  color: #60a5fa !important;
+}
+html.dark .ring-slate-200\/70 {
+  --tw-ring-color: #2a3a54 !important;
+}

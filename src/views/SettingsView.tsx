@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../lib/api';
 import { useApp } from '../context/AppContext';
-import { Badge, Card, Field, Loading, Modal, PageHeader, Tabs, TagInput, Toggle, toast } from '../components/ui';
+import { Badge, Field, Loading, Modal, TagInput, Toggle, toast } from '../components/ui';
 import { PromptEditor } from '../components/PromptEditor';
 import { AiCustomizer } from '../components/AiCustomizer';
 import { Icons } from '../components/Icons';
-import type { CustomField, FieldType, Settings, Stage, StageType, Temperature } from '../types';
+import type { CustomField, FieldType, Settings, Stage, StageType } from '../types';
 
 const META_EVENTS = ['', 'Lead', 'Contact', 'Schedule', 'SubmitApplication', 'CompleteRegistration', 'InitiateCheckout', 'AddToCart', 'ViewContent', 'Subscribe', 'StartTrial', 'Purchase'];
 const STAGE_TYPES: { v: StageType; l: string; help: string }[] = [
@@ -14,6 +14,25 @@ const STAGE_TYPES: { v: StageType; l: string; help: string }[] = [
 ];
 const FIELD_TYPES: FieldType[] = ['text', 'textarea', 'number', 'currency', 'date', 'select', 'multiselect', 'checkbox', 'email', 'phone', 'url'];
 const PALETTE = ['#3b82f6', '#06b6d4', '#8b5cf6', '#f59e0b', '#f97316', '#10b981', '#ef4444', '#94a3b8', '#ec4899', '#14b8a6'];
+
+const SectionCard: React.FC<{ title: string; subtitle?: string; actions?: React.ReactNode; pad?: boolean; children: React.ReactNode }> = ({
+  title,
+  subtitle,
+  actions,
+  pad = true,
+  children,
+}) => (
+  <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+      <div>
+        <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+        {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+      </div>
+      {actions && <div className="flex items-center gap-2">{actions}</div>}
+    </div>
+    <div className={pad ? 'p-5' : ''}>{children}</div>
+  </div>
+);
 
 export const SettingsView: React.FC = () => {
   const { settings, refreshSettings } = useApp();
@@ -33,39 +52,93 @@ export const SettingsView: React.FC = () => {
   };
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setD((x) => ({ ...x, [k]: v }));
 
-  const tabs = [{ id: 'customize', label: 'Customize with AI' }, { id: 'general', label: 'General' }, { id: 'pipeline', label: 'Pipeline' }, { id: 'fields', label: 'Custom fields' }, { id: 'lists', label: 'Lists' }, { id: 'assignment', label: 'Assignment' }, { id: 'integrations', label: 'Integrations' }, { id: 'ai', label: 'AI' }];
+  const tabs = [
+    { id: 'customize', label: 'Customize with AI', icon: <Icons.Sparkles className="h-3.5 w-3.5" /> },
+    { id: 'general', label: 'General', icon: <Icons.Settings className="h-3.5 w-3.5" /> },
+    { id: 'pipeline', label: 'Pipeline', icon: <Icons.Filter className="h-3.5 w-3.5" /> },
+    { id: 'fields', label: 'Custom fields', icon: <Icons.Edit className="h-3.5 w-3.5" /> },
+    { id: 'lists', label: 'Lists', icon: <Icons.Menu className="h-3.5 w-3.5" /> },
+    { id: 'assignment', label: 'Assignment', icon: <Icons.User className="h-3.5 w-3.5" /> },
+    { id: 'integrations', label: 'Integrations', icon: <Icons.CheckCircle className="h-3.5 w-3.5" /> },
+    { id: 'ai', label: 'AI', icon: <Icons.Bot className="h-3.5 w-3.5" /> },
+  ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
-      <PageHeader title="Settings" subtitle="Everything here applies to the whole workspace immediately" />
-      <Tabs tabs={tabs} active={tab} onChange={setTab} />
+    <div className="mx-auto max-w-[1440px] space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-6 py-4 shadow-sm">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-600">
+            <Icons.Settings className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold tracking-tight text-slate-900">Workspace Settings</h1>
+            <p className="text-xs text-slate-500">Everything here applies to the whole workspace immediately</p>
+          </div>
+        </div>
+
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/90 bg-slate-50 p-1">
+          {tabs.map((t) => {
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  active
+                    ? 'bg-white text-blue-600 shadow-sm ring-1 ring-slate-200/70'
+                    : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
+                }`}
+              >
+                <span className={active ? 'text-blue-600' : 'text-slate-400'}>{t.icon}</span>
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {tab === 'customize' && <AiCustomizer />}
 
       {tab === 'general' && (
         <div className="space-y-4">
-          <Card title="Brand">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Company name"><input className="input" value={d.brand.name} onChange={(e) => set('brand', { ...d.brand, name: e.target.value })} /></Field>
-              <Field label="Tagline"><input className="input" value={d.brand.tagline} onChange={(e) => set('brand', { ...d.brand, tagline: e.target.value })} /></Field>
-              <Field label="Industry" hint="Used by the AI mentor and prompts, e.g. “digital marketing”."><input className="input" value={d.brand.industry} onChange={(e) => set('brand', { ...d.brand, industry: e.target.value })} /></Field>
-              <Field label="Logo URL"><input className="input" placeholder="https://…/logo.png" value={d.brand.logoUrl} onChange={(e) => set('brand', { ...d.brand, logoUrl: e.target.value })} /></Field>
-              <Field label="Brand colour"><div className="flex items-center gap-2"><input type="color" className="h-10 w-14 cursor-pointer rounded border border-slate-200" value={d.brand.primaryColor} onChange={(e) => set('brand', { ...d.brand, primaryColor: e.target.value })} /><input className="input" value={d.brand.primaryColor} onChange={(e) => set('brand', { ...d.brand, primaryColor: e.target.value })} /></div></Field>
-              <div className="grid grid-cols-2 gap-3"><Field label="Currency code"><input className="input" value={d.brand.currency} onChange={(e) => set('brand', { ...d.brand, currency: e.target.value.toUpperCase() })} /></Field><Field label="Symbol"><input className="input" value={d.brand.currencySymbol} onChange={(e) => set('brand', { ...d.brand, currencySymbol: e.target.value })} /></Field></div>
+          <SectionCard title="Brand" subtitle="Company identity, colour theme, and currency format">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Company name"><input className="input !rounded-xl" value={d.brand.name} onChange={(e) => set('brand', { ...d.brand, name: e.target.value })} /></Field>
+              <Field label="Industry" hint="Used by the AI mentor and prompts, e.g. “digital marketing”."><input className="input !rounded-xl" value={d.brand.industry} onChange={(e) => set('brand', { ...d.brand, industry: e.target.value })} /></Field>
+              <Field label="Logo URL"><input className="input !rounded-xl" placeholder="https://…/logo.png" value={d.brand.logoUrl} onChange={(e) => set('brand', { ...d.brand, logoUrl: e.target.value })} /></Field>
+              <Field label="Brand colour">
+                <div className="flex items-center gap-2">
+                  <input type="color" className="h-10 w-14 cursor-pointer rounded-xl border border-slate-200 bg-white p-1" value={d.brand.primaryColor} onChange={(e) => set('brand', { ...d.brand, primaryColor: e.target.value })} />
+                  <input className="input !rounded-xl font-mono text-xs" value={d.brand.primaryColor} onChange={(e) => set('brand', { ...d.brand, primaryColor: e.target.value })} />
+                </div>
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Currency code"><input className="input !rounded-xl" value={d.brand.currency} onChange={(e) => set('brand', { ...d.brand, currency: e.target.value.toUpperCase() })} /></Field>
+                <Field label="Symbol"><input className="input !rounded-xl" value={d.brand.currencySymbol} onChange={(e) => set('brand', { ...d.brand, currencySymbol: e.target.value })} /></Field>
+              </div>
             </div>
-          </Card>
-          <Card title="Wording" actions={<span className="text-xs text-slate-400">Rename things to match how your team talks</span>}>
-            <div className="grid gap-3 sm:grid-cols-3">
+          </SectionCard>
+
+          <SectionCard title="Wording" subtitle="Rename things to match how your team talks">
+            <div className="grid gap-4 sm:grid-cols-3">
               {([['lead', 'A lead is called (singular)'], ['leads', 'Leads (plural)'], ['product', 'Product / service is called'], ['purchased', 'Won deals are called'], ['rep', 'Sales person is called']] as const).map(([k, l]) => (
-                <Field key={k} label={l}><input className="input" value={d.labels[k]} onChange={(e) => set('labels', { ...d.labels, [k]: e.target.value })} /></Field>
+                <Field key={k} label={l}><input className="input !rounded-xl" value={d.labels[k]} onChange={(e) => set('labels', { ...d.labels, [k]: e.target.value })} /></Field>
               ))}
             </div>
-          </Card>
-          <Card title="Revenue tracking">
-            <div className="flex flex-wrap items-center gap-6"><Toggle checked={d.revenue.enabled} onChange={(v) => set('revenue', { ...d.revenue, enabled: v })} label="Track deal value & installments" />
-              <Field label="Default installments"><input type="number" min={1} max={36} className="input !w-24" value={d.revenue.defaultInstallments} onChange={(e) => set('revenue', { ...d.revenue, defaultInstallments: Number(e.target.value) })} /></Field></div>
-          </Card>
-          <div className="flex justify-end"><button className="btn-primary" disabled={busy} onClick={() => save({ brand: d.brand, labels: d.labels, revenue: d.revenue })}>Save</button></div>
+          </SectionCard>
+
+          <SectionCard title="Revenue tracking" subtitle="Configure deal values and payment installments">
+            <div className="flex flex-wrap items-center gap-6">
+              <Toggle checked={d.revenue.enabled} onChange={(v) => set('revenue', { ...d.revenue, enabled: v })} label="Track deal value & installments" />
+              <Field label="Default installments">
+                <input type="number" min={1} max={36} className="input !w-24 !rounded-xl" value={d.revenue.defaultInstallments} onChange={(e) => set('revenue', { ...d.revenue, defaultInstallments: Number(e.target.value) })} />
+              </Field>
+            </div>
+          </SectionCard>
+
+          <div className="flex justify-end">
+            <button className="btn-primary !rounded-xl px-5 shadow-sm" disabled={busy} onClick={() => save({ brand: d.brand, labels: d.labels, revenue: d.revenue })}>Save changes</button>
+          </div>
         </div>
       )}
 
@@ -74,18 +147,18 @@ export const SettingsView: React.FC = () => {
 
       {tab === 'lists' && (
         <div className="space-y-4">
-          <Card title="Temperatures" actions={<span className="text-xs text-slate-400">How warm a lead is — the AI can set this automatically</span>}>
-            <div className="space-y-2">{d.temperatures.map((t, i) => (
-              <div key={i} className="flex items-center gap-2"><input type="color" className="h-9 w-10 rounded border border-slate-200" value={t.color} onChange={(e) => set('temperatures', d.temperatures.map((x, k) => (k === i ? { ...x, color: e.target.value } : x)))} />
-                <input className="input" value={t.label} onChange={(e) => set('temperatures', d.temperatures.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))} />
-                <button className="p-2 text-slate-400 hover:text-red-600" onClick={() => set('temperatures', d.temperatures.filter((_, k) => k !== i))}><Icons.X className="h-4 w-4" /></button></div>
-            ))}</div>
-            <button className="btn-ghost btn-sm mt-2" onClick={() => set('temperatures', [...d.temperatures, { key: '', label: '', color: '#64748b' } as Temperature])}><Icons.Plus className="h-3.5 w-3.5" /> Add</button>
-          </Card>
-          <Card title="Lead sources"><TagInput value={d.sources} onChange={(v) => set('sources', v)} placeholder="Add a source and press Enter" /></Card>
-          <Card title={`${d.labels.product}s`}><TagInput value={d.products} onChange={(v) => set('products', v)} placeholder="Add and press Enter" /></Card>
-          <Card title="Lost reasons" actions={<span className="text-xs text-slate-400">Asked when a lead moves to a “lost” stage</span>}><TagInput value={d.lostReasons} onChange={(v) => set('lostReasons', v)} placeholder="Add a reason and press Enter" /></Card>
-          <div className="flex justify-end"><button className="btn-primary" disabled={busy} onClick={() => save({ temperatures: d.temperatures, sources: d.sources, products: d.products, lostReasons: d.lostReasons })}>Save lists</button></div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <SectionCard title="Lead sources"><TagInput value={d.sources} onChange={(v) => set('sources', v)} placeholder="Add a source and press Enter" /></SectionCard>
+            <SectionCard title={`${d.labels.product}s`}><TagInput value={d.products} onChange={(v) => set('products', v)} placeholder="Add and press Enter" /></SectionCard>
+          </div>
+
+          <SectionCard title="Lost reasons" subtitle="Asked when a lead moves to a “lost” stage">
+            <TagInput value={d.lostReasons} onChange={(v) => set('lostReasons', v)} placeholder="Add a reason and press Enter" />
+          </SectionCard>
+
+          <div className="flex justify-end">
+            <button className="btn-primary !rounded-xl px-5 shadow-sm" disabled={busy} onClick={() => save({ sources: d.sources, products: d.products, lostReasons: d.lostReasons })}>Save lists</button>
+          </div>
         </div>
       )}
 
@@ -93,11 +166,15 @@ export const SettingsView: React.FC = () => {
       {tab === 'integrations' && <IntegrationsTab />}
       {tab === 'ai' && (
         <div className="space-y-4">
-          <Card title="AI features"><p className="text-sm text-slate-600">Every AI screen has its own prompt editor right on the page (Review Meeting, Sales Training, AI Mentor, Statistics, Daily Report, Lead assistant). Lead scoring is configured here.</p>
-            <div className="mt-3"><Toggle checked={(d.ai as any).autoScore !== false} onChange={(v) => set('ai', { ...d.ai, autoScore: v } as any)} label="Automatically rate lead temperature from conversations and remarks" /></div>
-            <div className="mt-3 flex justify-end"><button className="btn-primary btn-sm" disabled={busy} onClick={() => save({ ai: { autoScore: (d.ai as any).autoScore !== false } })}>Save</button></div>
-          </Card>
-          <Card title="Lead scoring prompt"><PromptEditor keys={['leadScoring']} title="Lead scoring prompt" defaultOpen /></Card>
+          <SectionCard title="AI features" subtitle="Every AI screen has its own prompt editor right on the page (Review Meeting, Sales Training, AI Mentor, Statistics, Daily Report, Lead assistant). Lead scoring is configured here.">
+            <Toggle checked={(d.ai as any).autoScore !== false} onChange={(v) => set('ai', { ...d.ai, autoScore: v } as any)} label="Automatically rate lead temperature from conversations and remarks" />
+            <div className="mt-4 flex justify-end">
+              <button className="btn-primary btn-sm !rounded-xl px-4 shadow-sm" disabled={busy} onClick={() => save({ ai: { autoScore: (d.ai as any).autoScore !== false } })}>Save AI settings</button>
+            </div>
+          </SectionCard>
+          <SectionCard title="Lead scoring prompt">
+            <PromptEditor keys={['leadScoring']} title="Lead scoring prompt" defaultOpen />
+          </SectionCard>
         </div>
       )}
 
@@ -112,26 +189,36 @@ const PipelineTab: React.FC<{ d: Settings; set: any; busy: boolean; onSave: () =
   const move = (i: number, dir: -1 | 1) => { const a = [...d.stages]; const j = i + dir; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; set('stages', a); };
   const add = () => set('stages', [...d.stages, { key: '', label: '', color: PALETTE[d.stages.length % PALETTE.length], type: 'open', metaEvent: '', notify: false } as Stage]);
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-slate-600">Your pipeline is the ordered list of stages a lead moves through. Mark which stages mean <b>won</b> (a sale), <b>lost</b> or <b>junk</b> — reports, revenue and the Purchased page follow those types.</p>
-      <div className="space-y-2">
+    <SectionCard
+      title="Pipeline stages"
+      subtitle="Your pipeline is the ordered list of stages a lead moves through. Mark which stages mean won (a sale), lost, or junk."
+      actions={<button className="btn-secondary btn-sm !rounded-xl" onClick={add}><Icons.Plus className="h-3.5 w-3.5" /> Add stage</button>}
+    >
+      <div className="space-y-2.5">
         {d.stages.map((s, i) => (
-          <div key={s.key || `n${i}`} className="rounded-xl border border-slate-200 bg-white p-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex flex-col"><button className="text-slate-300 hover:text-slate-700" onClick={() => move(i, -1)} disabled={i === 0}>▲</button><button className="text-slate-300 hover:text-slate-700" onClick={() => move(i, 1)} disabled={i === d.stages.length - 1}>▼</button></div>
-              <input type="color" className="h-9 w-10 rounded border border-slate-200" value={s.color} onChange={(e) => upd(i, { color: e.target.value })} />
-              <input className="input !w-48" placeholder="Stage name" value={s.label} onChange={(e) => upd(i, { label: e.target.value })} />
-              <select className="input !w-32" value={s.type} onChange={(e) => upd(i, { type: e.target.value as StageType })}>{STAGE_TYPES.map((t) => <option key={t.v} value={t.v} title={t.help}>{t.l}</option>)}</select>
-              <select className="input !w-44" value={s.metaEvent} onChange={(e) => upd(i, { metaEvent: e.target.value })} title="Event sent to Meta Conversions API when a lead enters this stage"><option value="">No Meta event</option>{META_EVENTS.filter(Boolean).map((m) => <option key={m} value={m}>Meta: {m}</option>)}</select>
-              <label className="flex items-center gap-1.5 text-xs text-slate-600" title="WhatsApp the team / lead when a lead enters this stage (needs approved templates)"><input type="checkbox" checked={s.notify} onChange={(e) => upd(i, { notify: e.target.checked })} /> Notify</label>
-              <button className="ml-auto p-1.5 text-slate-300 hover:text-red-600" onClick={() => set('stages', d.stages.filter((_, k) => k !== i))} title="Remove stage"><Icons.Trash className="h-4 w-4" /></button>
+          <div key={s.key || `n${i}`} className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 transition-colors hover:bg-slate-50/80">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-col text-xs leading-none">
+                <button className="text-slate-400 hover:text-slate-700 disabled:opacity-30" onClick={() => move(i, -1)} disabled={i === 0}>▲</button>
+                <button className="text-slate-400 hover:text-slate-700 disabled:opacity-30" onClick={() => move(i, 1)} disabled={i === d.stages.length - 1}>▼</button>
+              </div>
+              <input type="color" className="h-9 w-10 cursor-pointer rounded-lg border border-slate-200 bg-white p-0.5" value={s.color} onChange={(e) => upd(i, { color: e.target.value })} />
+              <input className="input !w-48 !rounded-xl bg-white" placeholder="Stage name" value={s.label} onChange={(e) => upd(i, { label: e.target.value })} />
+              <select className="input !w-32 !rounded-xl bg-white" value={s.type} onChange={(e) => upd(i, { type: e.target.value as StageType })}>{STAGE_TYPES.map((t) => <option key={t.v} value={t.v} title={t.help}>{t.l}</option>)}</select>
+              <select className="input !w-44 !rounded-xl bg-white" value={s.metaEvent} onChange={(e) => upd(i, { metaEvent: e.target.value })} title="Event sent to Meta Conversions API when a lead enters this stage"><option value="">No Meta event</option>{META_EVENTS.filter(Boolean).map((m) => <option key={m} value={m}>Meta: {m}</option>)}</select>
+              <label className="flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600" title="WhatsApp the team / lead when a lead enters this stage (needs approved templates)">
+                <input type="checkbox" checked={s.notify} onChange={(e) => upd(i, { notify: e.target.checked })} /> Notify
+              </label>
+              <button className="ml-auto rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600" onClick={() => set('stages', d.stages.filter((_, k) => k !== i))} title="Remove stage"><Icons.Trash className="h-4 w-4" /></button>
             </div>
           </div>
         ))}
       </div>
-      <div className="flex items-center justify-between"><button className="btn-secondary" onClick={add}><Icons.Plus className="h-4 w-4" /> Add stage</button><button className="btn-primary" disabled={busy} onClick={onSave}>Save pipeline</button></div>
-      <p className="text-xs text-slate-400">Notifications are opt-in per stage — nothing is sent for a stage unless “Notify” is ticked. Removing a stage that still has leads will ask you where to move them.</p>
-    </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+        <p className="text-xs text-slate-400">Notifications are opt-in per stage — nothing is sent unless “Notify” is ticked. Removing a stage with leads asks where to move them.</p>
+        <button className="btn-primary !rounded-xl px-5 shadow-sm" disabled={busy} onClick={onSave}>Save pipeline</button>
+      </div>
+    </SectionCard>
   );
 };
 
@@ -143,10 +230,10 @@ const MoveLeadsModal: React.FC<{ blocked: { key: string; n: number }[]; stages: 
     catch (e: any) { toast.error(e.message); }
   };
   return (
-    <Modal title="Move leads first" onClose={onClose} size="sm" footer={<><button className="btn-secondary" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={run}>Move & save</button></>}>
+    <Modal title="Move leads first" onClose={onClose} size="sm" footer={<><button className="btn-secondary !rounded-xl" onClick={onClose}>Cancel</button><button className="btn-primary !rounded-xl" onClick={run}>Move & save</button></>}>
       <p className="mb-3 text-sm text-slate-600">These stages still contain leads. Pick where they should go, then your pipeline changes will be saved.</p>
       <div className="space-y-3">{blocked.map((b) => (
-        <Field key={b.key} label={`${stages.find((s) => s.key === b.key)?.label || b.key} (${b.n} leads) →`}><select className="input" value={to[b.key] || ''} onChange={(e) => setTo({ ...to, [b.key]: e.target.value })}><option value="">Choose a stage…</option>{targets(b.key).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></Field>
+        <Field key={b.key} label={`${stages.find((s) => s.key === b.key)?.label || b.key} (${b.n} leads) →`}><select className="input !rounded-xl" value={to[b.key] || ''} onChange={(e) => setTo({ ...to, [b.key]: e.target.value })}><option value="">Choose a stage…</option>{targets(b.key).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></Field>
       ))}</div>
     </Modal>
   );
@@ -157,27 +244,32 @@ const FieldsTab: React.FC<{ fields: CustomField[]; onChange: (f: CustomField[]) 
   const upd = (i: number, p: Partial<CustomField>) => onChange(fields.map((f, k) => (k === i ? { ...f, ...p } : f)));
   const add = () => onChange([...fields, { key: '', label: '', type: 'text', options: [], required: false, showInList: false, filterable: true, section: '', helpText: '' }]);
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-slate-600">Add the fields your business needs — budget, ad spend, website, service interest… They show on the lead form and drawer, can appear as list columns, and can be used in custom filters.</p>
-      {fields.length === 0 && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">No custom fields yet.</p>}
-      <div className="space-y-2">{fields.map((f, i) => (
-        <div key={f.key || `n${i}`} className="rounded-xl border border-slate-200 bg-white p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <input className="input !w-48" placeholder="Field label" value={f.label} onChange={(e) => upd(i, { label: e.target.value })} />
-            <select className="input !w-36" value={f.type} onChange={(e) => upd(i, { type: e.target.value as FieldType })}>{FIELD_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
-            <input className="input !w-44" placeholder="Section (optional)" value={f.section || ''} onChange={(e) => upd(i, { section: e.target.value })} />
-            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={f.required} onChange={(e) => upd(i, { required: e.target.checked })} /> Required</label>
-            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={f.showInList} onChange={(e) => upd(i, { showInList: e.target.checked })} /> Show in list</label>
-            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={f.filterable} onChange={(e) => upd(i, { filterable: e.target.checked })} /> Filterable</label>
-            {f.key && <span className="text-[10px] text-slate-400" title="Internal key (can't change)">{f.key}</span>}
-            <button className="ml-auto p-1.5 text-slate-300 hover:text-red-600" onClick={() => onChange(fields.filter((_, k) => k !== i))}><Icons.Trash className="h-4 w-4" /></button>
+    <SectionCard
+      title="Custom fields"
+      subtitle="Add the fields your business needs — budget, ad spend, website, service interest… They show on the lead form, drawer, list columns, and filters."
+      actions={<button className="btn-secondary btn-sm !rounded-xl" onClick={add}><Icons.Plus className="h-3.5 w-3.5" /> Add field</button>}
+    >
+      {fields.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center text-sm text-slate-500">No custom fields yet. Click “Add field” to create one.</p>}
+      <div className="space-y-2.5">{fields.map((f, i) => (
+        <div key={f.key || `n${i}`} className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <input className="input !w-48 !rounded-xl bg-white" placeholder="Field label" value={f.label} onChange={(e) => upd(i, { label: e.target.value })} />
+            <select className="input !w-36 !rounded-xl bg-white" value={f.type} onChange={(e) => upd(i, { type: e.target.value as FieldType })}>{FIELD_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+            <input className="input !w-44 !rounded-xl bg-white" placeholder="Section (optional)" value={f.section || ''} onChange={(e) => upd(i, { section: e.target.value })} />
+            <label className="flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600"><input type="checkbox" checked={f.required} onChange={(e) => upd(i, { required: e.target.checked })} /> Required</label>
+            <label className="flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600"><input type="checkbox" checked={f.showInList} onChange={(e) => upd(i, { showInList: e.target.checked })} /> Show in list</label>
+            <label className="flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600"><input type="checkbox" checked={f.filterable} onChange={(e) => upd(i, { filterable: e.target.checked })} /> Filterable</label>
+            {f.key && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500" title="Internal key (can't change)">{f.key}</span>}
+            <button className="ml-auto rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600" onClick={() => onChange(fields.filter((_, k) => k !== i))}><Icons.Trash className="h-4 w-4" /></button>
           </div>
-          {(f.type === 'select' || f.type === 'multiselect') && <div className="mt-2"><TagInput value={f.options} onChange={(o) => upd(i, { options: o })} placeholder="Add options and press Enter" /></div>}
+          {(f.type === 'select' || f.type === 'multiselect') && <div className="mt-2.5"><TagInput value={f.options} onChange={(o) => upd(i, { options: o })} placeholder="Add options and press Enter" /></div>}
         </div>
       ))}</div>
-      <div className="flex items-center justify-between"><button className="btn-secondary" onClick={add}><Icons.Plus className="h-4 w-4" /> Add field</button><button className="btn-primary" disabled={busy} onClick={onSave}>Save fields</button></div>
-      <p className="text-xs text-slate-400">Deleting a field hides it but keeps existing values on leads.</p>
-    </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+        <p className="text-xs text-slate-400">Deleting a field hides it but keeps existing values on leads.</p>
+        <button className="btn-primary !rounded-xl px-5 shadow-sm" disabled={busy} onClick={onSave}>Save fields</button>
+      </div>
+    </SectionCard>
   );
 };
 
@@ -190,20 +282,24 @@ const AssignmentTab: React.FC<{ d: Settings; set: any; busy: boolean; onSave: ()
   const setTpl = (k: string, p: any) => set('notifications', { ...n, [k]: { ...tpl(k as any), ...p } });
   return (
     <div className="space-y-4">
-      <Card title="Lead assignment">
+      <SectionCard title="Lead assignment" subtitle="Control round-robin distribution for new incoming leads">
         <Toggle checked={d.assignment.autoAssign} onChange={(v) => set('assignment', { ...d.assignment, autoAssign: v })} label="Automatically assign new leads round-robin" />
         <Field label="Exclude from rotation" className="mt-4" hint="These people never receive auto-assigned leads."><TagInput value={d.assignment.excludedUsers} suggestions={reps} onChange={(v) => set('assignment', { ...d.assignment, excludedUsers: v })} placeholder="Type a username" /></Field>
-      </Card>
-      <Card title="Notifications" actions={<span className="text-xs text-slate-400">WhatsApp templates must be approved in WhatsApp Manager</span>}>
+      </SectionCard>
+      <SectionCard title="Notifications" subtitle="WhatsApp templates must be approved in WhatsApp Manager">
         <Toggle checked={n.notifyAssigneeInApp !== false} onChange={(v) => set('notifications', { ...n, notifyAssigneeInApp: v })} label="In-app alert when a lead is assigned" />
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           {([['staffTemplate', 'Team alert template', 'Sent to a team member when a lead is assigned / a stage notifies'], ['newLeadTemplate', 'New lead → lead template', 'Optional welcome message to a new lead'], ['stageTemplate', 'Stage change → lead template', 'Optional message when a notifying stage is reached']] as const).map(([k, l, h]) => (
-            <div key={k} className="space-y-2 rounded-lg bg-slate-50 p-3"><p className="text-xs font-bold text-slate-700">{l}</p><p className="text-[11px] text-slate-500">{h}</p>
-              <input className="input" placeholder="template_name" value={tpl(k).name} onChange={(e) => setTpl(k, { name: e.target.value })} /><input className="input" placeholder="language (en)" value={tpl(k).language} onChange={(e) => setTpl(k, { language: e.target.value })} /></div>
+            <div key={k} className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+              <p className="text-xs font-bold text-slate-800">{l}</p>
+              <p className="text-[11px] leading-relaxed text-slate-500">{h}</p>
+              <input className="input !rounded-xl bg-white" placeholder="template_name" value={tpl(k).name} onChange={(e) => setTpl(k, { name: e.target.value })} />
+              <input className="input !rounded-xl bg-white" placeholder="language (en)" value={tpl(k).language} onChange={(e) => setTpl(k, { language: e.target.value })} />
+            </div>
           ))}
         </div>
-      </Card>
-      <div className="flex justify-end"><button className="btn-primary" disabled={busy} onClick={onSave}>Save</button></div>
+      </SectionCard>
+      <div className="flex justify-end"><button className="btn-primary !rounded-xl px-5 shadow-sm" disabled={busy} onClick={onSave}>Save changes</button></div>
     </div>
   );
 };
@@ -225,16 +321,25 @@ const IntegrationsTab: React.FC = () => {
   if (!d) return <Loading />;
   return (
     <div className="space-y-4">
-      <Card title="Webhook URL">
-        <p className="mb-2 text-sm text-slate-600">In Meta for Developers → your app → Webhooks, set the callback URL below for <b>WhatsApp Business Account</b> and <b>Page</b> (leadgen), with the verify token from Connectors → WhatsApp Cloud API.</p>
-        <div className="flex gap-2"><input readOnly className="input font-mono text-xs" value={d.webhookUrl} onFocus={(e) => e.target.select()} /><button className="btn-secondary" onClick={() => { navigator.clipboard.writeText(d.webhookUrl); toast.success('Copied'); }}><Icons.Copy className="h-4 w-4" /></button></div>
+      <SectionCard title="Webhook URL" subtitle="Meta for Developers → Webhooks callback URL">
+        <p className="mb-3 text-sm text-slate-600">Set the callback URL below for <b>WhatsApp Business Account</b> and <b>Page</b> (leadgen), with the verify token from Connectors → WhatsApp Cloud API.</p>
+        <div className="flex gap-2">
+          <input readOnly className="input !rounded-xl bg-slate-50 font-mono text-xs" value={d.webhookUrl} onFocus={(e) => e.target.select()} />
+          <button className="btn-secondary !rounded-xl" onClick={() => { navigator.clipboard.writeText(d.webhookUrl); toast.success('Copied'); }}><Icons.Copy className="h-4 w-4" /></button>
+        </div>
         {!/^https:/.test(d.webhookUrl) && <p className="mt-2 text-xs text-amber-600">Set the <b>Public backend URL</b> (Connectors → Domain & server) to your public https address so this URL is correct.</p>}
-      </Card>
-      <Card title="Connection status" pad={false}>
+      </SectionCard>
+      <SectionCard title="Connection status" pad={false}>
         <ul className="divide-y divide-slate-100">{rows.map(([k, label, env]) => (
-          <li key={k} className="flex items-center justify-between gap-3 px-5 py-3"><div><p className="text-sm font-semibold text-slate-800">{label}</p><p className="text-xs text-slate-400">{env}</p></div><Badge color={d.integrations[k] ? '#10b981' : '#94a3b8'}>{d.integrations[k] ? 'Connected' : 'Not set'}</Badge></li>
+          <li key={k} className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-slate-50/60">
+            <div>
+              <p className="text-sm font-semibold text-slate-800">{label}</p>
+              <p className="font-mono text-[11px] text-slate-400">{env}</p>
+            </div>
+            <Badge color={d.integrations[k] ? '#10b981' : '#94a3b8'}>{d.integrations[k] ? 'Connected' : 'Not set'}</Badge>
+          </li>
         ))}</ul>
-      </Card>
+      </SectionCard>
       <p className="text-xs text-slate-400">Add or change credentials in <b>Connectors</b> (sidebar). Secrets are stored encrypted, applied instantly and never shown again after saving.</p>
     </div>
   );

@@ -5,7 +5,13 @@ import { Spinner } from '../../components/ui';
 import { AuthLayout, go } from './AuthLayout';
 import type { SaasConfig, SaasPlan, Settings, User } from '../../types';
 
-const FEATURE_LABELS: Record<string, string> = { whatsapp: 'WhatsApp inbox & campaigns', ai: 'AI assistant, mentor & training', metaAds: 'Meta (Facebook/Instagram) ads', hr: 'HR portal', attendance: 'Attendance & timesheets' };
+const FEATURE_LABELS: Record<string, string> = {
+  whatsapp: 'Full CRM & WhatsApp inbox',
+  metaAds: 'Meta Ads lead sync',
+  ai: 'AI replies, mentor & sales training',
+  attendance: 'Owner pulse & attendance',
+  hr: 'HR portal & add-on modules',
+};
 const money = (p: SaasPlan) => (p.price === 0 ? 'Free' : `${p.currency === 'INR' ? '₹' : p.currency === 'USD' ? '$' : p.currency === 'EUR' ? '€' : `${p.currency} `}${p.price.toLocaleString()}/${p.interval === 'year' ? 'yr' : 'mo'}`);
 const limit = (n: number, what: string) => (n ? `Up to ${n.toLocaleString()} ${what}` : `Unlimited ${what}`);
 
@@ -62,7 +68,13 @@ export const Signup: React.FC<{ onLogin: (token: string, user: User, settings: S
         {cfg.plans.map((p) => (
           <button type="button" key={p.key} onClick={() => setF((x) => ({ ...x, plan: p.key }))}
             className={`w-full rounded-xl border px-4 py-3 text-left transition ${f.plan === p.key ? 'border-white bg-white/15' : 'border-white/25 hover:bg-white/10'}`}>
-            <div className="flex items-center justify-between"><span className="font-semibold">{p.name}</span><span className="text-sm font-semibold">{money(p)}</span></div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold">{p.name}</span>
+                {p.key === 'growth' && <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Most Popular</span>}
+              </div>
+              <span className="text-sm font-semibold">{money(p)}</span>
+            </div>
             {p.description && <p className="mt-0.5 text-xs text-white/75">{p.description}</p>}
           </button>
         ))}

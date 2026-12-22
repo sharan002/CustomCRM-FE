@@ -45,6 +45,25 @@ export interface SaasConfig {
   trialDays: number; defaultPlan: string; plans: SaasPlan[];
 }
 
+export interface DashboardLayoutItem { id: string; enabled: boolean }
+export interface DashboardLayout {
+  blocks?: DashboardLayoutItem[];
+  kpis?: DashboardLayoutItem[];
+  tabs?: DashboardLayoutItem[];
+}
+
+export interface DeveloperConfig {
+  hiddenModules?: string[];
+  moduleOrder?: string[];
+  hiddenLeadTabs?: string[];
+  defaultPageSize?: number;
+  permissions?: {
+    allowCsvExport?: boolean;
+    allowBulkActions?: boolean;
+    allowEditPhone?: boolean;
+  };
+}
+
 export interface Settings {
   workspace?: WorkspaceInfo | null;
   brand: { name: string; tagline: string; industry: string; logoUrl: string; primaryColor: string; currency: string; currencySymbol: string };
@@ -63,6 +82,8 @@ export interface Settings {
   timezone?: string;
   /** completed=false → the admin still has to answer the setup questions (new sign-ups only). */
   onboarding?: { completed: boolean; skipped?: boolean };
+  dashboardLayout?: DashboardLayout;
+  developerConfig?: DeveloperConfig;
 }
 
 // ── AI customization (onboarding questions + "Customize with AI") ───────────
@@ -163,7 +184,17 @@ export interface LeadFilters {
   logic?: 'and' | 'or'; conditions?: Condition[];
 }
 export interface SavedView { _id: string; name: string; owner: string; shared: boolean; filters: LeadFilters; sort?: { field: string; dir: 'asc' | 'desc' } | null }
-export interface LeadStats { total: number; byStage: Record<string, number>; byTemperature: Record<string, number>; overdueReminders: number }
+export interface LeadStats {
+  total: number;
+  byStage: Record<string, number>;
+  byTemperature: Record<string, number>;
+  overdueReminders: number;
+  dueToday?: number;
+  upcoming?: number;
+  noRemarks?: number;
+  responded?: number;
+  qualified?: number;
+}
 
 export interface ActivityItem { _id: string; user: string; type: string; from?: string; to?: string; note?: string; at: string; leadName?: string; leadPhone?: string }
 

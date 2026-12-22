@@ -14,7 +14,23 @@ import type {
   WebsiteSuggestions,
 } from '../types';
 
-type Step = 'business' | 'sales' | 'building' | 'preview';
+type Step = 'business' | 'sales' | 'modules' | 'building' | 'preview';
+
+const FIXED_MODULES = [
+  { id: 'revenue', label: 'Revenue', desc: 'Track deal values, installments, and payment collections' },
+  { id: 'hr-portal', label: 'HR Portal', desc: 'Employee onboarding, documents, leave & HR requests' },
+  { id: 'user-management', label: 'User Management', desc: 'Manage team members, roles, and assignments' },
+];
+
+const OPTIONAL_MODULES = [
+  { id: 'daily-report', label: 'Daily Report', desc: 'Daily, weekly & monthly counsellor activity reports' },
+  { id: 'statistics', label: 'AI Statistics', desc: 'Interactive charts & AI-powered data Q&A' },
+  { id: 'ai-mentor', label: 'AI Mentor', desc: 'On-demand AI coaching and industry insights' },
+  { id: 'ai-strategist', label: 'AI Strategist', desc: 'SWOT analysis, growth roadmap & KPI strategy' },
+  { id: 'employees', label: 'Employees', desc: 'Attendance, check-ins, and staff directory' },
+  { id: 'sales-training', label: 'Sales Training', desc: 'AI roleplay & objection-handling practice' },
+  { id: 'review-meeting', label: 'Review Meeting', desc: 'Automated daily AI sales review check-ins' },
+];
 type DirtyField =
   | 'websiteUrl'
   | 'industry'
@@ -66,6 +82,7 @@ export const Onboarding: React.FC<{ onDone: (settings: Settings) => void; embedd
   const [businessNeeds, setBusinessNeeds] = useState('');
   const [step, setStep] = useState<Step>('business');
   const [preview, setPreview] = useState<OnboardingPreview | null>(null);
+  const [selectedModules, setSelectedModules] = useState<string[]>(() => OPTIONAL_MODULES.map((m) => m.id));
   const [busy, setBusy] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState('');
@@ -226,8 +243,15 @@ export const Onboarding: React.FC<{ onDone: (settings: Settings) => void; embedd
     setError('');
     try {
       const r = await api.onboardingApply(preview.proposalId);
+      const hiddenModules = OPTIONAL_MODULES.map((m) => m.id).filter((id) => !selectedModules.includes(id));
+      const updated = await api.saveSettings({
+        developerConfig: {
+          ...(r.settings.developerConfig || {}),
+          hiddenModules,
+        },
+      });
       toast.success('Your CRM is ready');
-      onDone(r.settings);
+      onDone(updated.settings || r.settings);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -267,9 +291,11 @@ export const Onboarding: React.FC<{ onDone: (settings: Settings) => void; embedd
   if (loadError) return shell(<ErrorBox message={loadError} onRetry={load} />);
   if (!q) return shell(<Loading />);
 
-  const stepNo = { business: 1, sales: 2, building: 3, preview: 3 }[step];
+  const stepNo = { business: 1, sales: 2, modules: 3, building: 4, preview: 4 }[step];
   const header = (
-    <p className="mb-4 text-xs font-semibold text-slate-400">Step {stepNo} of 3 · {step === 'business' ? 'Your business' : step === 'sales' ? 'How you sell' : 'Your CRM'}</p>
+    <p className="mb-4 text-xs font-semibold text-slate-400">
+      Step {stepNo} of 4 · {step === 'business' ? 'Your business' : step === 'sales' ? 'How you sell' : step === 'modules' ? 'Choose your modules' : 'Your CRM'}
+    </p>
   );
 
   if (step === 'business') return shell(<>
@@ -458,6 +484,71 @@ export const Onboarding: React.FC<{ onDone: (settings: Settings) => void; embedd
     {error && <div className="mt-4"><ErrorBox message={error} /></div>}
     <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
       <button type="button" className="btn-secondary" onClick={() => { setError(''); setStep('business'); }}>Back</button>
+      <button type="button" className="btn-primary" disabled={busy} onClick={() => { setError(''); setStep('modules'); }}>Next</button>
+    </div>
+  </>);
+
+  if (step === 'modules') return shell(<>
+    {header}
+    <div className="space-y-6">
+      <div>
+        <h3 className="text-sm font-bold text-slate-900">Fixed Core Modules</h3>
+        <p className="mt-0.5 text-xs text-slate-500">These essential modules are always included in your CRM.</p>
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+          {FIXED_MODULES.map((m) => (
+            <div key={m.id} className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-slate-900">{m.label}</span>
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">Fixed</span>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">{m.desc}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">Select Optional Modules</h3>
+            <p className="mt-0.5 text-xs text-slate-500">Pick the AI and team modules you want enabled in your sidebar.</p>
+          </div>
+          <button
+            type="button"
+            className="text-xs font-semibold text-brand-600 hover:underline"
+            onClick={() => setSelectedModules(selectedModules.length === OPTIONAL_MODULES.length ? [] : OPTIONAL_MODULES.map((m) => m.id))}
+          >
+            {selectedModules.length === OPTIONAL_MODULES.length ? 'Clear all' : 'Select all'}
+          </button>
+        </div>
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+          {OPTIONAL_MODULES.map((m) => {
+            const active = selectedModules.includes(m.id);
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setSelectedModules((prev) => (active ? prev.filter((x) => x !== m.id) : [...prev, m.id]))}
+                className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition ${
+                  active ? 'border-brand-600 bg-brand-50/50 ring-1 ring-brand-600/20' : 'border-slate-200 bg-white hover:bg-slate-50'
+                }`}
+              >
+                <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${active ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white'}`}>
+                  {active && <Icons.Check className="h-3 w-3" />}
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">{m.label}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">{m.desc}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+    {error && <div className="mt-4"><ErrorBox message={error} /></div>}
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
+      <button type="button" className="btn-secondary" onClick={() => { setError(''); setStep('sales'); }}>Back</button>
       <button type="button" className="btn-primary" disabled={busy} onClick={build}><Icons.Sparkles className="h-4 w-4" />Build my CRM</button>
     </div>
   </>);
